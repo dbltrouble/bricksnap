@@ -54,6 +54,9 @@ details.t>summary .a{width:78px;text-align:right;font-weight:700}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--bd);border-top-color:var(--ac);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px}
 @keyframes sp{to{transform:rotate(360deg)}}
 .val{font-size:26px;font-weight:800}
+.sbar{display:flex;gap:8px;align-items:center;position:sticky;bottom:0;z-index:4;background:var(--bg);padding:10px 0 calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--bd);margin-top:10px}
+.sbar .mu{flex:1;text-align:center;line-height:1.2}
+.sbar .pri{margin-left:auto}
 .bar{height:6px;background:var(--p2);border-radius:4px;overflow:hidden;margin:8px 0}
 .bar i{display:block;height:100%;background:var(--ac);width:0}
 </style>
@@ -84,7 +87,7 @@ details.t>summary .a{width:78px;text-align:right;font-weight:700}
     <div id="hint" class="mu"></div>
     <canvas id="cv"></canvas>
     <div class="row" style="margin-top:10px">
-      <button class="btn sm" id="m-area">Tray area</button>
+      <button class="btn sm" id="m-area">Set tray area</button>
       <button class="btn sm" id="m-select">Select</button>
       <button class="btn sm" id="m-draw">Draw box</button>
       <button class="btn sm" id="b-del">Delete</button>
@@ -92,13 +95,11 @@ details.t>summary .a{width:78px;text-align:right;font-weight:700}
     </div>
     <label>Sensitivity <span id="thrv"></span> (lower finds more, higher ignores faint things)</label>
     <input type="range" id="thr" min="15" max="90" value="38" style="width:100%">
-    <div class="row" style="margin-top:10px">
-      <button class="btn" id="b-find">Find pieces</button>
-      <span id="count" class="mu"></span>
-    </div>
   </div>
-  <div class="row">
+  <div class="sbar">
     <button class="btn" id="b-back1">Back</button>
+    <button class="btn" id="b-find">Find again</button>
+    <span id="count" class="mu"></span>
     <button class="btn pri" id="b-ident" disabled>Identify</button>
   </div>
 </section>
@@ -106,7 +107,7 @@ details.t>summary .a{width:78px;text-align:right;font-weight:700}
 <section id="s-id" class="hide">
   <div class="card"><div id="idprog" class="mu"></div><div class="bar"><i id="idbar"></i></div></div>
   <div id="idlist"></div>
-  <div class="row">
+  <div class="sbar">
     <button class="btn" id="b-back2">Back</button>
     <button class="btn pri" id="b-values" disabled>Get values</button>
   </div>
@@ -405,7 +406,7 @@ async function pickFile(inp) {
   c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
   URL.revokeObjectURL(url);
   S.img = c; S.W = c.width; S.H = c.height; S.area = null; S.boxes = []; S.nid = 1; S.mode = "area";
-  show("s-review"); setMode("area"); fit(); updCount();
+  show("s-review"); fit(); findPieces();
 }
 
 /* ---------- step 2: find and fix boxes ---------- */
@@ -455,7 +456,7 @@ cv.addEventListener("pointerup", e => {
   const d = S.drag; S.drag = null; if (!d) return;
   const p = pt(e); d.x1 = p.x; d.y1 = p.y;
   const r = nrect(d);
-  if (S.mode === "area" && d.moved && r.w > 20 && r.h > 20) { S.area = r; setHint(); }
+  if (S.mode === "area" && d.moved && r.w > 20 && r.h > 20) { S.area = r; findPieces(); }
   else if (S.mode === "draw" && d.moved && r.w * S.sc > 12 && r.h * S.sc > 12) { S.boxes.push({ id: S.nid++, x: r.x, y: r.y, w: r.w, h: r.h, sel: false }); }
   else if (S.mode === "select" && !d.moved) {
     let best = null;
@@ -470,8 +471,8 @@ function setMode(m) {
   setHint(); draw();
 }
 function setHint() {
-  $("hint").textContent = S.mode === "area" ? (S.area ? "Tray area set (green). Tap Find pieces, or drag again to change it." : "Drag a box around just the tray or table the parts are on. This keeps the keyboard, edges and glare out. Or tap Find pieces to use the whole photo.")
-    : S.mode === "draw" ? "Drag to draw a box around one piece that was missed or merged." : "Tap a box to select it. Delete removes it. Select two or more and tap Merge to combine them.";
+  $("hint").textContent = S.mode === "area" ? "Drag a box around just the tray or table the parts are on. The pieces are found again inside it, ignoring the keyboard, edges and glare."
+    : S.mode === "draw" ? "Drag to draw a box around one piece that was missed or merged." : "Tap a box to select it. Delete removes it. Select two or more and tap Merge to combine them. If boxes are picking up the background, glare or keyboard, use Set tray area (optional).";
 }
 $("m-area").onclick = () => setMode("area"); $("m-select").onclick = () => setMode("select"); $("m-draw").onclick = () => setMode("draw");
 $("b-del").onclick = () => { S.boxes = S.boxes.filter(b => !b.sel); draw(); updCount(); };
@@ -482,7 +483,7 @@ $("b-merge").onclick = () => {
 };
 $("thr").oninput = () => { $("thrv").textContent = $("thr").value; };
 $("thrv").textContent = $("thr").value;
-$("b-find").onclick = () => {
+function findPieces() {
   const k = Math.min(1, 700 / Math.max(S.W, S.H));
   const sm = document.createElement("canvas"); sm.width = Math.round(S.W * k); sm.height = Math.round(S.H * k);
   sm.getContext("2d").drawImage(S.img, 0, 0, sm.width, sm.height);
@@ -495,7 +496,9 @@ $("b-find").onclick = () => {
     return { id: S.nid++, x, y, w: Math.min(S.W - x, b.w / k + 2 * px), h: Math.min(S.H - y, b.h / k + 2 * py), sel: false };
   });
   setMode("select"); updCount();
-};
+}
+$("b-find").onclick = findPieces;
+$("thr").onchange = () => { if (S.img) findPieces(); };
 function updCount() { const n = S.boxes.length; $("count").textContent = n ? n + " piece" + (n === 1 ? "" : "s") + " found" + (S.boxes.some(b => b.sel) ? " · " + S.boxes.filter(b => b.sel).length + " selected" : "") : ""; $("b-ident").disabled = !n; }
 $("b-back1").onclick = () => show("s-photo");
 
