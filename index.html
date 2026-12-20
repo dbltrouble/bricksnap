@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BrickSnap">
+<meta name="theme-color" content="#0f1115">
+<title>BrickSnap</title>
+<style>
+:root{--bg:#0f1115;--p:#171a21;--p2:#1f232c;--tx:#e7e9ee;--mu:#8d94a3;--ac:#6aa5ff;--ok:#4cc38a;--wr:#f0b429;--er:#ef6b6b;--bd:#2a2f3a}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:var(--bg);border-bottom:1px solid var(--bd)}
+header h1{font-size:18px;margin:0}
+#crumb{flex:1;color:var(--mu);font-size:13px}
+main{max-width:760px;margin:0 auto;padding:14px}
+.hide{display:none!important}
+.btn{appearance:none;border:1px solid var(--bd);background:var(--p2);color:var(--tx);border-radius:10px;padding:10px 14px;font:inherit;font-weight:600}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:#0a1020}
+.btn.on{outline:2px solid var(--ac)}
+.btn.sm{padding:6px 10px;font-size:14px}
+.btn:disabled{opacity:.4}
+.icon{background:none;border:0;color:var(--tx);font-size:22px;padding:4px 8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.card{background:var(--p);border:1px solid var(--bd);border-radius:14px;padding:12px;margin:10px 0}
+.card.skip{opacity:.45}
+.mu{color:var(--mu);font-size:13px}
+.big{font-size:22px;font-weight:700}
+.warn{color:var(--wr)}.err{color:var(--er)}.ok{color:var(--ok)}
+canvas{display:block;width:100%;border-radius:12px;background:#000;touch-action:none}
+input[type=text],input[type=password],input[type=number]{width:100%;background:var(--p2);border:1px solid var(--bd);border-radius:10px;color:var(--tx);padding:10px;font:inherit}
+label{display:block;margin:12px 0 4px;color:var(--mu);font-size:13px}
+.thumb{width:78px;height:78px;object-fit:contain;background:#fff;border-radius:10px;flex:none}
+.cands{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.cand{display:flex;flex-direction:column;align-items:center;width:92px;background:var(--p2);border:1px solid var(--bd);border-radius:10px;color:var(--tx);padding:6px;font-size:11px;text-align:center}
+.cand img{width:60px;height:60px;object-fit:contain;background:#fff;border-radius:6px}
+.cand.on{outline:2px solid var(--ac)}
+.cand.dim{opacity:.4}
+.cand b{font-size:12px;margin-top:3px;word-break:break-all}
+.cand span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.th{display:flex;align-items:center;gap:6px;padding:7px 0;border-top:1px solid var(--bd)}
+details.t>summary{list-style:none;display:flex;gap:8px;padding:8px 0;border-top:1px solid var(--bd)}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary .n{flex:1}
+details.t>summary .c{width:46px;text-align:right}
+details.t>summary .a{width:78px;text-align:right;font-weight:700}
+.figs{padding:0 0 8px 12px;font-size:13px;color:var(--mu)}
+.figs div{display:flex;gap:8px;padding:2px 0}
+.figs .f{flex:1}
+.hd{display:flex;gap:8px;color:var(--mu);font-size:12px;padding-top:6px}
+.hd .n{flex:1}.hd .c{width:46px;text-align:right}.hd .a{width:78px;text-align:right}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--bd);border-top-color:var(--ac);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.val{font-size:26px;font-weight:800}
+.bar{height:6px;background:var(--p2);border-radius:4px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:var(--ac);width:0}
+</style>
+</head>
+<body>
+<header>
+  <h1>BrickSnap</h1><div id="crumb"></div>
+  <button class="icon" id="gear" title="Settings">⚙︎</button>
+</header>
+<main>
+
+<section id="s-photo">
+  <div class="card">
+    <div class="big">Photo of loose parts</div>
+    <p class="mu">Lay the pieces out on a plain, light background with a little space between them. Anything touching will need a manual fix on the next screen.</p>
+    <div class="row">
+      <button class="btn pri" id="b-cam">Take photo</button>
+      <button class="btn" id="b-lib">Choose photo</button>
+    </div>
+    <input type="file" id="f-cam" accept="image/*" capture="environment" class="hide">
+    <input type="file" id="f-lib" accept="image/*" class="hide">
+  </div>
+  <div id="needset" class="card warn hide">Open ⚙︎ and enter your relay URL and app key first.</div>
+</section>
+
+<section id="s-review" class="hide">
+  <div class="card">
+    <div id="hint" class="mu"></div>
+    <canvas id="cv"></canvas>
+    <div class="row" style="margin-top:10px">
+      <button class="btn sm" id="m-area">Tray area</button>
+      <button class="btn sm" id="m-select">Select</button>
+      <button class="btn sm" id="m-draw">Draw box</button>
+      <button class="btn sm" id="b-del">Delete</button>
+      <button class="btn sm" id="b-merge">Merge</button>
+    </div>
+    <label>Sensitivity <span id="thrv"></span> (lower finds more, higher ignores faint things)</label>
+    <input type="range" id="thr" min="15" max="90" value="38" style="width:100%">
+    <div class="row" style="margin-top:10px">
+      <button class="btn" id="b-find">Find pieces</button>
+      <span id="count" class="mu"></span>
+    </div>
+  </div>
+  <div class="row">
+    <button class="btn" id="b-back1">Back</button>
+    <button class="btn pri" id="b-ident" disabled>Identify</button>
+  </div>
+</section>
+
+<section id="s-id" class="hide">
+  <div class="card"><div id="idprog" class="mu"></div><div class="bar"><i id="idbar"></i></div></div>
+  <div id="idlist"></div>
+  <div class="row">
+    <button class="btn" id="b-back2">Back</button>
+    <button class="btn pri" id="b-values" disabled>Get values</button>
+  </div>
+</section>
+
+<section id="s-report" class="hide">
+  <div class="card" id="sum"></div>
+  <div class="row" style="margin-bottom:6px">
+    <span class="mu">Group by</span>
+    <button class="btn sm on" id="g-root">Theme</button>
+    <button class="btn sm" id="g-leaf">Sub-theme</button>
+    <button class="btn sm" id="b-copy">Copy report</button>
+  </div>
+  <div id="rep"></div>
+  <div class="row"><button class="btn" id="b-new">New photo</button></div>
+</section>
+
+<section id="s-set" class="hide">
+  <div class="card">
+    <div class="big">Settings</div>
+    <label>Relay URL</label><input type="text" id="set-url" autocapitalize="off" autocorrect="off">
+    <label>App key (same one BrickCheck uses)</label><input type="password" id="set-key" autocomplete="off">
+    <label>Most minifigs to price per theme</label><input type="number" id="set-per" min="1" max="30">
+    <label>Most minifigs to price per part</label><input type="number" id="set-max" min="5" max="150">
+    <div class="row" style="margin-top:14px">
+      <button class="btn pri" id="b-save">Save and test</button>
+      <button class="btn" id="b-close">Close</button>
+    </div>
+    <div id="settest" class="mu" style="margin-top:10px"></div>
+  </div>
+  <div class="card">
+    <div class="row">
+      <button class="btn sm" id="b-log">Copy debug log</button>
+      <button class="btn sm" id="b-cache">Clear saved prices</button>
+    </div>
+    <div class="mu" style="margin-top:8px">Prices and minifig lists are saved on this device for a few days so repeat lookups are instant and use fewer BrickLink calls.</div>
+  </div>
+</section>
+
+</main>
+
+<script>
+/* CORE-START (pure functions, tested outside the browser) */
+function detectBoxes(d, w, h, area, thr, minFrac) {
+  const ax = Math.max(0, Math.floor(area.x)), ay = Math.max(0, Math.floor(area.y));
+  const aw = Math.min(w - ax, Math.floor(area.w)), ah = Math.min(h - ay, Math.floor(area.h));
+  if (aw < 4 || ah < 4) return [];
+  const hist = [new Uint32Array(256), new Uint32Array(256), new Uint32Array(256)];
+  let n = 0;
+  for (let y = ay; y < ay + ah; y += 2) for (let x = ax; x < ax + aw; x += 2) {
+    const i = (y * w + x) * 4; hist[0][d[i]]++; hist[1][d[i + 1]]++; hist[2][d[i + 2]]++; n++;
+  }
+  const bg = hist.map(hh => { let c = 0; for (let v = 0; v < 256; v++) { c += hh[v]; if (c >= n / 2) return v; } return 128; });
+  let mask = new Uint8Array(aw * ah);
+  const t2 = thr * thr;
+  for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) {
+    const i = ((y + ay) * w + (x + ax)) * 4;
+    const dr = d[i] - bg[0], dg = d[i + 1] - bg[1], db = d[i + 2] - bg[2];
+    if (dr * dr + dg * dg + db * db > t2) mask[y * aw + x] = 1;
+  }
+  mask = morph(mask, aw, ah, 2, true);
+  mask = morph(mask, aw, ah, 2, false);
+  const lab = new Uint8Array(aw * ah), stack = new Int32Array(aw * ah), out = [];
+  const minArea = Math.max(30, minFrac * w * h);
+  for (let s = 0; s < aw * ah; s++) {
+    if (!mask[s] || lab[s]) continue;
+    let sp = 0; stack[sp++] = s; lab[s] = 1;
+    let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1, cnt = 0;
+    while (sp) {
+      const p = stack[--sp], px = p % aw, py = (p / aw) | 0;
+      cnt++; if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+      for (let dy = -1; dy <= 1; dy++) {
+        const ny = py + dy; if (ny < 0 || ny >= ah) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = px + dx; if (nx < 0 || nx >= aw) continue;
+          const q = ny * aw + nx;
+          if (mask[q] && !lab[q]) { lab[q] = 1; stack[sp++] = q; }
+        }
+      }
+    }
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1, ar = bw / bh;
+    if (cnt >= minArea && ar < 5 && ar > 0.2) out.push({ x: x0 + ax, y: y0 + ay, w: bw, h: bh });
+  }
+  return out;
+}
+function morph(m, w, h, iters, dilate) {
+  let a = m;
+  for (let it = 0; it < iters; it++) {
+    const b = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let v = dilate ? 0 : 1;
+      for (let dy = -1; dy <= 1; dy++) {
+        const ny = y + dy;
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx;
+          const s = (ny < 0 || ny >= h || nx < 0 || nx >= w) ? 0 : a[ny * w + nx];
+          if (dilate) { if (s) v = 1; } else { if (!s) v = 0; }
+        }
+      }
+      b[y * w + x] = v;
+    }
+    a = b;
+  }
+  return a;
+}
+function parseBn(j) {
+  if (!j || !Array.isArray(j.items)) {
+    const why = j && (j.detail ? JSON.stringify(j.detail) : j.error);
+    throw new Error(why || "Unexpected answer from Brickognize");
+  }
+  return j.items.slice(0, 6).map(it => {
+    let no = String(it.id || ""), type = String(it.type || "").toLowerCase();
+    for (const s of it.external_sites || []) {
+      const u = String(s.url || "");
+      if (!/bricklink/i.test(u)) continue;
+      let m = /[?&]P=([^&#]+)/.exec(u);
+      if (m) { no = decodeURIComponent(m[1]); type = "part"; break; }
+      m = /[?&]M=([^&#]+)/.exec(u);
+      if (m) { no = decodeURIComponent(m[1]); type = "fig"; break; }
+      m = /[?&]S=([^&#]+)/.exec(u);
+      if (m) { no = decodeURIComponent(m[1]); type = "set"; break; }
+    }
+    const T = /fig/.test(type) ? "MINIFIG" : type === "part" ? "PART" : type === "set" ? "SET" : "OTHER";
+    return { no, type: T, name: it.name || "", img: it.img_url || "", score: typeof it.score === "number" ? it.score : null };
+  });
+}
+function themeName(cats, id, mode) {
+  let cur = cats && cats[id];
+  if (!cur) return id ? "Category " + id : "Unknown";
+  if (mode === "leaf") return cur.name;
+  let g = 0;
+  while (cur.parent && cats[cur.parent] && g++ < 8) cur = cats[cur.parent];
+  return cur.name;
+}
+function groupThemes(figs, cats, mode) {
+  const g = new Map();
+  for (const f of figs) {
+    const nm = themeName(cats, f.cat, mode);
+    if (!g.has(nm)) g.set(nm, []);
+    g.get(nm).push(f);
+  }
+  const rows = [];
+  for (const [name, list] of g) { list.sort((a, b) => (a.no < b.no ? -1 : a.no > b.no ? 1 : 0)); rows.push({ name, figs: list, count: list.length, sample: [] }); }
+  rows.sort((a, b) => b.count - a.count || (a.name < b.name ? -1 : 1));
+  return rows;
+}
+function pickSamples(rows, perTheme, budget) {
+  let left = budget;
+  for (const r of rows) {
+    r.sample = [];
+    const k = Math.min(perTheme, r.count, left);
+    if (k <= 0) continue;
+    for (let i = 0; i < k; i++) r.sample.push(r.figs[Math.floor(i * r.count / k)]);
+    left -= k;
+  }
+  return rows;
+}
+function themeAvg(row, priceOf) {
+  const v = [];
+  for (const f of row.sample) { const p = priceOf(f.no); if (p && p.avg > 0) v.push(p.avg); }
+  return { avg: v.length ? v.reduce((a, b) => a + b, 0) / v.length : null, n: v.length, of: row.sample.length };
+}
+/* CORE-END */
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const usd = v => "$" + (Number(v) || 0).toFixed(2);
+
+/* ---------- settings, cache, log ---------- */
+const DEF = { url: "https://brickcheck-relay.dblyle.workers.dev", key: "", per: 8, max: 40 };
+let CFG = Object.assign({}, DEF);
+try { Object.assign(CFG, JSON.parse(localStorage.getItem("bp_settings") || "{}")); } catch (e) {}
+const LOG = []; let blCalls = 0;
+function log(s) { LOG.push(new Date().toISOString().slice(11, 19) + " " + s); if (LOG.length > 300) LOG.shift(); }
+const CK = "bp_c_";
+function cget(k, days) { try { const v = JSON.parse(localStorage.getItem(CK + k)); if (v && Date.now() - v.t < days * 864e5) return v.d; } catch (e) {} return null; }
+function cset(k, d) {
+  const w = () => localStorage.setItem(CK + k, JSON.stringify({ t: Date.now(), d }));
+  try { w(); } catch (e) { purge(); try { w(); } catch (e2) {} }
+}
+function purge() { Object.keys(localStorage).filter(k => k.startsWith(CK)).forEach(k => localStorage.removeItem(k)); }
+
+/* ---------- relay calls ---------- */
+async function relay(path, opts) {
+  opts = opts || {};
+  if (!CFG.key) throw new Error("No app key yet. Open ⚙︎ settings.");
+  let r, text;
+  try {
+    r = await fetch(CFG.url.replace(/\/+$/, "") + path, Object.assign({}, opts, { headers: { "X-App-Key": CFG.key } }));
+    text = await r.text();
+  } catch (e) { log("NETFAIL " + path + " " + e.message); throw new Error("Can't reach the relay. Check the URL in ⚙︎ settings and your connection."); }
+  log(r.status + " " + path.slice(0, 120) + " " + text.slice(0, 300).replace(/\s+/g, " "));
+  let j; try { j = JSON.parse(text); } catch (e) { throw new Error("Unreadable answer (" + r.status + ")"); }
+  if (!r.ok) throw new Error((j && (j.error || (j.meta && j.meta.message) || j.detail && JSON.stringify(j.detail))) || ("HTTP " + r.status));
+  return j;
+}
+async function bl(path) {
+  blCalls++;
+  const j = await relay("/bl/" + path);
+  if (j.meta && j.meta.code >= 400) throw new Error(j.meta.message || ("BrickLink " + j.meta.code));
+  return j.data;
+}
+async function price(type, no) {
+  const k = "p:" + type + ":" + no, c = cget(k, 3);
+  if (c) return c;
+  const d = await bl("items/" + type + "/" + encodeURIComponent(no) + "/price?guide_type=sold&new_or_used=U&currency_code=USD");
+  const out = { avg: +d.avg_price || 0, qavg: +d.qty_avg_price || 0, sold: +d.total_quantity || 0, lots: +d.unit_quantity || 0 };
+  cset(k, out);
+  return out;
+}
+async function figsFor(no) {
+  const k = "s:" + no, c = cget(k, 7);
+  if (c) return c;
+  const d = await bl("items/PART/" + encodeURIComponent(no) + "/supersets");
+  const figs = new Map(), sets = new Set();
+  for (const grp of d || []) for (const e of grp.entries || []) {
+    const it = e.item || {};
+    if (it.type === "MINIFIG") { if (!figs.has(it.no)) figs.set(it.no, { no: it.no, name: it.name, cat: it.category_id }); }
+    else if (it.type === "SET") sets.add(it.no);
+  }
+  const out = { figs: [...figs.values()], sets: sets.size };
+  cset(k, out);
+  return out;
+}
+async function itemInfo(type, no) {
+  const k = "i:" + type + ":" + no, c = cget(k, 30);
+  if (c) return c;
+  const d = await bl("items/" + type + "/" + encodeURIComponent(no));
+  const out = { name: d.name, cat: d.category_id };
+  cset(k, out);
+  return out;
+}
+async function getCats() {
+  const c = cget("cats", 30);
+  if (c) return c;
+  const d = await bl("categories");
+  const m = {};
+  for (const x of d || []) m[x.category_id] = { name: x.category_name, parent: x.parent_id || 0 };
+  cset("cats", m);
+  return m;
+}
+async function identify(blob, kind) {
+  const fd = new FormData();
+  fd.append("query_image", blob, "piece.jpg");
+  return parseBn(await relay("/bn/predict/" + (kind ? kind + "/" : ""), { method: "POST", body: fd }));
+}
+async function pool(list, n, fn) {
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => {
+    while (i < list.length) { const x = list[i++]; try { await fn(x); } catch (e) { log("pool " + e.message); } }
+  }));
+}
+
+/* ---------- navigation ---------- */
+const STEPS = { "s-photo": "1 Photo", "s-review": "2 Pieces", "s-id": "3 Identify", "s-report": "4 Values", "s-set": "Settings" };
+let cur = "s-photo", prev = "s-photo";
+function show(id) {
+  if (id !== "s-set") prev = id;
+  cur = id;
+  for (const s in STEPS) $(s).classList.toggle("hide", s !== id);
+  $("crumb").textContent = STEPS[id];
+  window.scrollTo(0, 0);
+}
+$("gear").onclick = () => { if (cur === "s-set") { show(prev); return; } $("set-url").value = CFG.url; $("set-key").value = CFG.key; $("set-per").value = CFG.per; $("set-max").value = CFG.max; $("settest").textContent = ""; show("s-set"); };
+$("b-close").onclick = () => show(prev);
+$("b-save").onclick = async () => {
+  CFG.url = $("set-url").value.trim(); CFG.key = $("set-key").value.trim();
+  CFG.per = Math.max(1, +$("set-per").value || 8); CFG.max = Math.max(5, +$("set-max").value || 40);
+  localStorage.setItem("bp_settings", JSON.stringify(CFG));
+  $("settest").innerHTML = '<span class="spin"></span> Testing…';
+  try {
+    const j = await relay("/");
+    const parts = ["BrickLink " + (j.bricklink ? "✓" : "✗ (no keys)"), j.brickognize ? "Brickognize ✓" : "Brickognize ✗ (relay is the old version: paste the new code and Deploy)"];
+    $("settest").innerHTML = '<span class="' + (j.bricklink && j.brickognize ? "ok" : "warn") + '">Relay reachable · ' + parts.join(" · ") + "</span>";
+    $("needset").classList.add("hide");
+  } catch (e) { $("settest").innerHTML = '<span class="err">' + esc(e.message) + "</span>"; }
+};
+$("b-log").onclick = async () => { try { await navigator.clipboard.writeText(LOG.join("\n")); $("b-log").textContent = "Copied"; } catch (e) { $("b-log").textContent = "Copy failed"; } setTimeout(() => $("b-log").textContent = "Copy debug log", 1500); };
+$("b-cache").onclick = () => { purge(); $("b-cache").textContent = "Cleared"; setTimeout(() => $("b-cache").textContent = "Clear saved prices", 1500); };
+
+/* ---------- step 1: photo ---------- */
+const S = { img: null, W: 0, H: 0, sc: 1, dpr: 1, mode: "area", area: null, boxes: [], drag: null, nid: 1, items: [], units: new Map(), cats: null, group: "root", fp: new Map(), open: new Set() };
+$("b-cam").onclick = () => $("f-cam").click();
+$("b-lib").onclick = () => $("f-lib").click();
+$("f-cam").onchange = e => pickFile(e.target);
+$("f-lib").onchange = e => pickFile(e.target);
+async function pickFile(inp) {
+  const f = inp.files && inp.files[0]; inp.value = "";
+  if (!f) return;
+  const url = URL.createObjectURL(f), im = new Image();
+  im.src = url;
+  try { await im.decode(); } catch (e) { alert("Couldn't open that photo."); return; }
+  const k = Math.min(1, 2200 / Math.max(im.naturalWidth, im.naturalHeight));
+  const c = document.createElement("canvas");
+  c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+  c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+  URL.revokeObjectURL(url);
+  S.img = c; S.W = c.width; S.H = c.height; S.area = null; S.boxes = []; S.nid = 1; S.mode = "area";
+  show("s-review"); setMode("area"); fit(); updCount();
+}
+
+/* ---------- step 2: find and fix boxes ---------- */
+const cv = $("cv"), cx = cv.getContext("2d");
+function fit() {
+  const cw = Math.min(cv.parentElement.clientWidth - 24, 900);
+  S.sc = cw / S.W; S.dpr = window.devicePixelRatio || 1;
+  cv.style.width = cw + "px"; cv.style.height = (S.H * S.sc) + "px";
+  cv.width = Math.round(cw * S.dpr); cv.height = Math.round(S.H * S.sc * S.dpr);
+  draw();
+}
+window.addEventListener("resize", () => { if (cur === "s-review" && S.img) fit(); });
+function draw() {
+  if (!S.img) return;
+  const k = S.sc * S.dpr;
+  cx.setTransform(k, 0, 0, k, 0, 0);
+  cx.drawImage(S.img, 0, 0);
+  const lw = 2.5 / S.sc;
+  cx.lineWidth = lw;
+  if (S.area) { cx.strokeStyle = "#4cc38a"; cx.setLineDash([10 / S.sc, 6 / S.sc]); cx.strokeRect(S.area.x, S.area.y, S.area.w, S.area.h); cx.setLineDash([]); }
+  cx.font = (15 / S.sc) + "px -apple-system,sans-serif";
+  S.boxes.forEach((b, i) => {
+    cx.strokeStyle = b.sel ? "#ffd33d" : "#ff4d4d";
+    if (b.sel) { cx.fillStyle = "rgba(255,211,61,.18)"; cx.fillRect(b.x, b.y, b.w, b.h); }
+    cx.strokeRect(b.x, b.y, b.w, b.h);
+    const t = String(i + 1), tw = cx.measureText(t).width + 8 / S.sc;
+    cx.fillStyle = b.sel ? "#ffd33d" : "#ff4d4d"; cx.fillRect(b.x, b.y, tw, 20 / S.sc);
+    cx.fillStyle = "#000"; cx.fillText(t, b.x + 4 / S.sc, b.y + 15 / S.sc);
+  });
+  const d = S.drag;
+  if (d && d.moved && S.mode !== "select") {
+    cx.strokeStyle = S.mode === "area" ? "#4cc38a" : "#6aa5ff"; cx.setLineDash([8 / S.sc, 5 / S.sc]);
+    const r = nrect(d); cx.strokeRect(r.x, r.y, r.w, r.h); cx.setLineDash([]);
+  }
+}
+const nrect = d => ({ x: Math.min(d.x0, d.x1), y: Math.min(d.y0, d.y1), w: Math.abs(d.x1 - d.x0), h: Math.abs(d.y1 - d.y0) });
+const clampPt = p => ({ x: Math.max(0, Math.min(S.W, p.x)), y: Math.max(0, Math.min(S.H, p.y)) });
+function pt(e) { const r = cv.getBoundingClientRect(); return clampPt({ x: (e.clientX - r.left) / S.sc, y: (e.clientY - r.top) / S.sc }); }
+cv.addEventListener("pointerdown", e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); const p = pt(e); S.drag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y, moved: false }; });
+cv.addEventListener("pointermove", e => {
+  const d = S.drag; if (!d) return;
+  const p = pt(e); d.x1 = p.x; d.y1 = p.y;
+  if (Math.hypot(d.x1 - d.x0, d.y1 - d.y0) * S.sc > 8) d.moved = true;
+  if (S.mode !== "select") draw();
+});
+cv.addEventListener("pointerup", e => {
+  const d = S.drag; S.drag = null; if (!d) return;
+  const p = pt(e); d.x1 = p.x; d.y1 = p.y;
+  const r = nrect(d);
+  if (S.mode === "area" && d.moved && r.w > 20 && r.h > 20) { S.area = r; setHint(); }
+  else if (S.mode === "draw" && d.moved && r.w * S.sc > 12 && r.h * S.sc > 12) { S.boxes.push({ id: S.nid++, x: r.x, y: r.y, w: r.w, h: r.h, sel: false }); }
+  else if (S.mode === "select" && !d.moved) {
+    let best = null;
+    for (const b of S.boxes) if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) if (!best || b.w * b.h < best.w * best.h) best = b;
+    if (best) best.sel = !best.sel;
+  }
+  draw(); updCount();
+});
+function setMode(m) {
+  S.mode = m;
+  $("m-area").classList.toggle("on", m === "area"); $("m-select").classList.toggle("on", m === "select"); $("m-draw").classList.toggle("on", m === "draw");
+  setHint(); draw();
+}
+function setHint() {
+  $("hint").textContent = S.mode === "area" ? (S.area ? "Tray area set (green). Tap Find pieces, or drag again to change it." : "Drag a box around just the tray or table the parts are on. This keeps the keyboard, edges and glare out. Or tap Find pieces to use the whole photo.")
+    : S.mode === "draw" ? "Drag to draw a box around one piece that was missed or merged." : "Tap a box to select it. Delete removes it. Select two or more and tap Merge to combine them.";
+}
+$("m-area").onclick = () => setMode("area"); $("m-select").onclick = () => setMode("select"); $("m-draw").onclick = () => setMode("draw");
+$("b-del").onclick = () => { S.boxes = S.boxes.filter(b => !b.sel); draw(); updCount(); };
+$("b-merge").onclick = () => {
+  const sel = S.boxes.filter(b => b.sel); if (sel.length < 2) return;
+  const x0 = Math.min(...sel.map(b => b.x)), y0 = Math.min(...sel.map(b => b.y)), x1 = Math.max(...sel.map(b => b.x + b.w)), y1 = Math.max(...sel.map(b => b.y + b.h));
+  S.boxes = S.boxes.filter(b => !b.sel); S.boxes.push({ id: S.nid++, x: x0, y: y0, w: x1 - x0, h: y1 - y0, sel: false }); draw(); updCount();
+};
+$("thr").oninput = () => { $("thrv").textContent = $("thr").value; };
+$("thrv").textContent = $("thr").value;
+$("b-find").onclick = () => {
+  const k = Math.min(1, 700 / Math.max(S.W, S.H));
+  const sm = document.createElement("canvas"); sm.width = Math.round(S.W * k); sm.height = Math.round(S.H * k);
+  sm.getContext("2d").drawImage(S.img, 0, 0, sm.width, sm.height);
+  const id = sm.getContext("2d").getImageData(0, 0, sm.width, sm.height);
+  const a = S.area || { x: 0, y: 0, w: S.W, h: S.H };
+  const raw = detectBoxes(id.data, sm.width, sm.height, { x: a.x * k, y: a.y * k, w: a.w * k, h: a.h * k }, +$("thr").value, 0.00035);
+  S.boxes = raw.map(b => {
+    const px = b.w * 0.04 / k, py = b.h * 0.04 / k;
+    const x = Math.max(0, b.x / k - px), y = Math.max(0, b.y / k - py);
+    return { id: S.nid++, x, y, w: Math.min(S.W - x, b.w / k + 2 * px), h: Math.min(S.H - y, b.h / k + 2 * py), sel: false };
+  });
+  setMode("select"); updCount();
+};
+function updCount() { const n = S.boxes.length; $("count").textContent = n ? n + " piece" + (n === 1 ? "" : "s") + " found" + (S.boxes.some(b => b.sel) ? " · " + S.boxes.filter(b => b.sel).length + " selected" : "") : ""; $("b-ident").disabled = !n; }
+$("b-back1").onclick = () => show("s-photo");
+
+/* ---------- step 3: identify ---------- */
+function cropBlob(b, maxDim) {
+  const p = 0.06, x = Math.max(0, b.x - b.w * p), y = Math.max(0, b.y - b.h * p);
+  const w = Math.min(S.W - x, b.w * (1 + 2 * p)), h = Math.min(S.H - y, b.h * (1 + 2 * p));
+  const k = Math.min(1, maxDim / Math.max(w, h));
+  const c = document.createElement("canvas"); c.width = Math.max(8, Math.round(w * k)); c.height = Math.max(8, Math.round(h * k));
+  c.getContext("2d").drawImage(S.img, x, y, w, h, 0, 0, c.width, c.height);
+  const t = document.createElement("canvas"), tk = Math.min(1, 140 / Math.max(c.width, c.height));
+  t.width = Math.round(c.width * tk); t.height = Math.round(c.height * tk); t.getContext("2d").drawImage(c, 0, 0, t.width, t.height);
+  return new Promise(res => c.toBlob(bb => res({ blob: bb, thumb: t.toDataURL("image/jpeg", 0.75) }), "image/jpeg", 0.9));
+}
+$("b-ident").onclick = async () => {
+  if (!CFG.key) { show("s-photo"); $("needset").classList.remove("hide"); return; }
+  const boxes = S.boxes.slice().sort((a, b) => (Math.round(a.y / (S.H / 12)) - Math.round(b.y / (S.H / 12))) || a.x - b.x);
+  S.items = [];
+  for (const b of boxes) { const c = await cropBlob(b, 640); S.items.push({ blob: c.blob, thumb: c.thumb, state: "wait", cands: [], pick: -1, skip: false, err: "" }); }
+  show("s-id"); renderId(); runIdent();
+};
+async function runIdent() {
+  let done = 0; const tot = S.items.length;
+  const upd = () => { $("idprog").innerHTML = done < tot ? '<span class="spin"></span> Identifying ' + (done + 1 > tot ? tot : done + 1) + " of " + tot + "…" : "Identified " + tot + " pieces. Check the matches below, fix any that look wrong, then tap Get values."; $("idbar").style.width = (100 * done / tot) + "%"; };
+  upd();
+  await pool(S.items, 3, async it => { await identOne(it); done++; upd(); renderId(); });
+  $("b-values").disabled = !S.items.some(i => i.pick >= 0 && !i.skip);
+}
+async function identOne(it, kind) {
+  it.state = "busy"; it.err = "";
+  try {
+    it.cands = await identify(it.blob, kind);
+    it.pick = it.cands.findIndex(c => c.type === "PART" || c.type === "MINIFIG");
+    it.state = "done";
+  } catch (e) { it.state = "err"; it.err = e.message; it.cands = []; it.pick = -1; }
+}
+function renderId() {
+  $("idlist").innerHTML = S.items.map((it, i) => {
+    let body;
+    if (it.state === "wait" || it.state === "busy") body = '<span class="spin"></span> <span class="mu">Working…</span>';
+    else if (it.state === "err") body = '<div class="err">' + esc(it.err) + "</div>";
+    else {
+      const top = it.cands[it.pick >= 0 ? it.pick : 0], low = it.pick >= 0 && top.score != null && top.score < 0.5;
+      body = (it.pick < 0 ? '<div class="warn">No usable match. Retry as a part or minifig, or type an ID.</div>' : low ? '<div class="warn">Low confidence. Check this one.</div>' : "") +
+        '<div class="cands">' + it.cands.map((c, j) => {
+          const ok = c.type === "PART" || c.type === "MINIFIG";
+          return '<button class="cand' + (j === it.pick ? " on" : "") + (ok ? "" : " dim") + '" data-act="pick" data-i="' + i + '" data-j="' + j + '"' + (ok ? "" : " disabled") + ">" +
+            (c.img ? '<img src="' + esc(c.img) + '" referrerpolicy="no-referrer" alt="">' : "") + "<b>" + esc(c.no) + "</b><span>" + (ok ? "" : esc(c.type.toLowerCase()) + " · ") + esc(c.name) + "</span>" + (c.score != null ? "<span>" + Math.round(c.score * 100) + "%</span>" : "") + "</button>";
+        }).join("") + "</div>";
+    }
+    return '<div class="card' + (it.skip ? " skip" : "") + '"><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><img class="thumb" src="' + it.thumb + '" alt=""><div style="flex:1;min-width:0"><div class="mu">Piece ' + (i + 1) + "</div>" + body +
+      '<div class="row"><button class="btn sm" data-act="retry" data-i="' + i + '" data-k="parts">Retry as part</button><button class="btn sm" data-act="retry" data-i="' + i + '" data-k="figs">Retry as minifig</button><button class="btn sm" data-act="skip" data-i="' + i + '">' + (it.skip ? "Include" : "Skip") + "</button></div>" +
+      '<div class="row" style="margin-top:6px"><input type="text" id="mid' + i + '" placeholder="Type a BrickLink ID" style="flex:1;min-width:120px" autocapitalize="off" autocorrect="off"><button class="btn sm" data-act="man" data-i="' + i + '" data-t="PART">As part</button><button class="btn sm" data-act="man" data-i="' + i + '" data-t="MINIFIG">As minifig</button></div></div></div></div>';
+  }).join("");
+  $("b-values").disabled = !S.items.some(i => i.pick >= 0 && !i.skip);
+  $("b-values").textContent = "Get values (" + S.items.filter(i => i.pick >= 0 && !i.skip).length + ")";
+}
+$("idlist").addEventListener("click", async e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const i = +b.dataset.i, it = S.items[i], a = b.dataset.act;
+  if (a === "pick") { it.pick = +b.dataset.j; renderId(); }
+  else if (a === "skip") { it.skip = !it.skip; renderId(); }
+  else if (a === "retry") { it.state = "busy"; renderId(); await identOne(it, b.dataset.k); renderId(); }
+  else if (a === "man") {
+    const v = ($("mid" + i).value || "").trim(); if (!v) return;
+    it.cands = [{ no: v, type: b.dataset.t, name: "Typed by you", img: "", score: null }].concat(it.cands.filter(c => c.no !== v)); it.pick = 0; it.state = "done"; it.skip = false; renderId();
+  }
+});
+$("b-back2").onclick = () => show("s-review");
+
+/* ---------- step 4: values ---------- */
+const bnum = (type, no) => type + ":" + no;
+$("b-values").onclick = async () => {
+  S.units = new Map();
+  for (const it of S.items) {
+    if (it.pick < 0 || it.skip) continue;
+    const c = it.cands[it.pick], k = bnum(c.type, c.no);
+    if (!S.units.has(k)) S.units.set(k, { k, type: c.type, no: c.no, name: c.name, qty: 0, thumb: it.thumb, price: null, fig: null, rows: null, cat: null, st: "wait", err: "" });
+    S.units.get(k).qty++;
+  }
+  show("s-report"); renderReport();
+  try { S.cats = await getCats(); } catch (e) { S.cats = {}; log("cats failed " + e.message); }
+  await pool([...S.units.values()], 3, runUnit);
+  renderReport();
+};
+async function runUnit(u) {
+  u.st = "busy"; sched();
+  try {
+    u.price = await price(u.type, u.no); sched();
+    if (u.type === "PART") { u.fig = await figsFor(u.no); await figPrices(u); }
+    else { try { const info = await itemInfo("MINIFIG", u.no); u.name = info.name || u.name; u.cat = info.cat; } catch (e) { log("info " + e.message); } }
+    u.st = "done";
+  } catch (e) { u.st = "err"; u.err = /404|not exist|not found/i.test(e.message) ? "Not found in BrickLink (check the ID)" : e.message; }
+  sched();
+}
+async function figPrices(u) {
+  u.rows = pickSamples(groupThemes(u.fig.figs, S.cats || {}, S.group), CFG.per, CFG.max);
+  const need = [];
+  for (const r of u.rows) for (const f of r.sample) if (!S.fp.has(f.no)) need.push(f.no);
+  sched();
+  await pool([...new Set(need)], 4, async no => { try { S.fp.set(no, await price("MINIFIG", no)); } catch (e) { log("fig price " + no + " " + e.message); S.fp.set(no, { avg: 0, sold: 0, failed: true }); } sched(); });
+}
+let pend = 0;
+function sched() { if (pend) return; pend = setTimeout(() => { pend = 0; renderReport(); }, 150); }
+document.addEventListener("toggle", e => { const d = e.target; if (d.dataset && d.dataset.k) { if (d.open) S.open.add(d.dataset.k); else S.open.delete(d.dataset.k); } }, true);
+function setGroup(g) {
+  S.group = g; $("g-root").classList.toggle("on", g === "root"); $("g-leaf").classList.toggle("on", g === "leaf");
+  pool([...S.units.values()].filter(u => u.fig), 3, async u => { await figPrices(u); }).then(renderReport);
+  renderReport();
+}
+$("g-root").onclick = () => setGroup("root"); $("g-leaf").onclick = () => setGroup("leaf");
+const priceOf = no => S.fp.get(no);
+function renderReport() {
+  const us = [...S.units.values()];
+  let total = 0, pieces = 0, unpriced = 0, busy = 0;
+  for (const u of us) { pieces += u.qty; if (u.price && u.price.avg > 0) total += u.price.avg * u.qty; else if (u.st !== "wait" && u.st !== "busy") unpriced++; if (u.st === "wait" || u.st === "busy") busy++; }
+  $("sum").innerHTML = '<div class="mu">Total value of the identified pieces (BrickLink, used, 6-month sold average)</div><div class="val">' + usd(total) + "</div>" +
+    '<div class="mu">' + us.length + " different part" + (us.length === 1 ? "" : "s") + " · " + pieces + " piece" + (pieces === 1 ? "" : "s") + (unpriced ? " · " + unpriced + " with no recent sales" : "") + (busy ? ' · <span class="spin"></span> working on ' + busy : "") + " · " + blCalls + " BrickLink calls this session</div>";
+  us.sort((a, b) => ((b.price ? b.price.avg : -1) - (a.price ? a.price.avg : -1)));
+  $("rep").innerHTML = us.map(u => {
+    const p = u.price, img = "https://img.bricklink.com/ItemImage/" + (u.type === "PART" ? "PN" : "MN") + "/0/" + encodeURIComponent(u.no) + ".png";
+    let h = '<div class="card"><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><img class="thumb" src="' + img + '" onerror="this.onerror=null;this.src=\'' + u.thumb + '\'" alt=""><div style="flex:1;min-width:0">' +
+      '<div class="mu">' + (u.type === "PART" ? "Part #" : "Minifig ") + esc(u.no) + (u.qty > 1 ? " · " + u.qty + " pieces" : "") + "</div><div><b>" + esc(u.name) + "</b></div>";
+    if (u.st === "err") h += '<div class="err">' + esc(u.err) + "</div>";
+    else if (!p) h += '<div class="mu"><span class="spin"></span> Looking up…</div>';
+    else h += p.sold ? '<div class="val">' + usd(p.avg) + '</div><div class="mu">weighted by quantity ' + usd(p.qavg) + " · " + p.sold + " sold in " + p.lots + " lot" + (p.lots === 1 ? "" : "s") + "</div>" : '<div class="warn">No sales in the last 6 months</div>';
+    h += "</div></div>";
+    if (u.type === "PART" && u.fig) {
+      const nf = u.fig.figs.length;
+      h += '<div class="mu" style="margin-top:8px">In <b>' + nf + "</b> minifig" + (nf === 1 ? "" : "s") + (u.fig.sets ? " and " + u.fig.sets + " set" + (u.fig.sets === 1 ? "" : "s") : "") + "</div>";
+      if (nf) {
+        h += '<div class="hd"><span class="n">Theme</span><span class="c">Figs</span><span class="a">Avg value</span></div>';
+        let sampled = false;
+        for (const r of u.rows || []) {
+          const t = themeAvg(r, priceOf), key = u.k + "|" + S.group + "|" + r.name;
+          if (r.sample.length < r.count) sampled = true;
+          h += '<details class="t" data-k="' + esc(key) + '"' + (S.open.has(key) ? " open" : "") + "><summary><span class=\"n\">" + esc(r.name) + '</span><span class="c">' + r.count + '</span><span class="a">' + (t.avg != null ? (r.sample.length < r.count ? "~" : "") + usd(t.avg) : !r.sample.length ? "—" : r.sample.some(f => !priceOf(f.no)) ? '<span class="spin"></span>' : "no sales") + "</span></summary><div class=\"figs\">" +
+            r.figs.map(f => { const q = priceOf(f.no); return '<div><span class="f">' + esc(f.name) + " (" + esc(f.no) + ")</span><span>" + (q ? (q.failed ? "error" : q.avg > 0 ? usd(q.avg) : "no sales") : r.sample.includes(f) ? "…" : "") + "</span></div>"; }).join("") + "</div></details>";
+        }
+        if (sampled) h += '<div class="mu" style="margin-top:6px">~ = average of a sample (up to ' + CFG.per + " per theme, " + CFG.max + " per part). Themes with — were not priced to save BrickLink calls. Change the limits in ⚙︎.</div>";
+      }
+    } else if (u.type === "MINIFIG" && u.cat) {
+      h += '<div class="mu" style="margin-top:8px">Theme: ' + esc(themeName(S.cats || {}, u.cat, S.group)) + "</div>";
+    }
+    return h + "</div>";
+  }).join("");
+}
+$("b-copy").onclick = async () => {
+  const L = [];
+  for (const u of S.units.values()) {
+    L.push((u.type === "PART" ? "Part " : "Minifig ") + u.no + " " + u.name + " x" + u.qty + ": " + (u.price && u.price.sold ? usd(u.price.avg) : "no recent sales"));
+    if (u.rows) for (const r of u.rows) { const t = themeAvg(r, priceOf); L.push("   " + r.name + ": " + r.count + " figs" + (t.avg != null ? ", avg " + usd(t.avg) : "")); }
+  }
+  try { await navigator.clipboard.writeText(L.join("\n")); $("b-copy").textContent = "Copied"; } catch (e) { $("b-copy").textContent = "Copy failed"; }
+  setTimeout(() => $("b-copy").textContent = "Copy report", 1500);
+};
+$("b-new").onclick = () => { show("s-photo"); };
+
+if (!CFG.key) $("needset").classList.remove("hide");
+show("s-photo");
+</script>
+</body>
+</html>
