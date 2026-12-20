@@ -28,7 +28,23 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px so
 .steps li.can{cursor:pointer}
 .steps li.can i{border-color:var(--mu)}
 main{max-width:1200px;margin:0 auto;padding:14px}
-#s-photo,#s-review{max-width:900px;margin:0 auto}
+#s-photo{max-width:900px;margin:0 auto}
+#s-review{max-width:1200px;margin:0 auto;display:flex;flex-direction:column;height:var(--rvh,auto)}
+body.rv-on{padding-bottom:0}
+body.rv-on main{padding-bottom:0}
+.rv{flex:1;min-height:0;display:grid;gap:8px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"tools" "hint" "stage" "ctl"}
+.rv-tools{grid-area:tools;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.tg{display:flex;gap:6px;flex-wrap:wrap}
+.rv-tools .btn.on{background:var(--ac);border-color:var(--ac);color:#0a1020;outline:0}
+.rv-hint{grid-area:hint;background:var(--p);border:1px solid var(--bd);border-left:3px solid var(--ac);border-radius:10px;padding:7px 10px;font-size:13px;line-height:1.35;max-height:6.4em;overflow:auto}
+.rv-hint b{color:var(--ac)}
+.rv-hint .note{margin-top:4px}
+.rv-stage{grid-area:stage;min-height:0;display:flex;align-items:center;justify-content:center;background:#000;border-radius:12px;overflow:hidden}
+.rv-ctl{grid-area:ctl;background:var(--p);border:1px solid var(--bd);border-radius:10px;padding:6px 10px;font-size:14px}
+.rv-ctl summary{cursor:pointer;font-weight:600}
+.rv-ctl label{margin:10px 0 4px}
+.rv-ctl .chk{display:flex;gap:8px;align-items:center;color:var(--tx)}
+@media (min-width:900px){.rv{grid-template-columns:270px minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"tools stage" "hint stage" "ctl stage";align-content:start}.rv-tools{flex-direction:column;align-items:stretch;gap:8px}.tg{display:grid;grid-template-columns:1fr 1fr}.rv-hint{max-height:none}.rv-ctl{align-self:start}}
 #s-set{max-width:640px;margin:0 auto}
 .hide{display:none!important}
 .btn{appearance:none;border:1px solid var(--bd);background:var(--p2);color:var(--tx);border-radius:10px;padding:10px 14px;font:inherit;font-weight:600}
@@ -163,20 +179,29 @@ label{display:block;margin:12px 0 4px;color:var(--mu);font-size:13px}
 </section>
 
 <section id="s-review" class="hide">
-  <div class="card">
-    <div id="hint" class="mu"></div>
-    <canvas id="cv"></canvas>
-    <div id="notes" class="mu warn note"></div>
-    <div class="row" style="margin-top:10px">
-      <button class="btn sm" id="m-area">Set tray area</button>
-      <button class="btn sm" id="m-select">Select</button>
-      <button class="btn sm" id="m-draw">Draw box</button>
-      <button class="btn sm" id="m-split">Split</button>
-      <button class="btn sm" id="b-del">Delete</button>
-      <button class="btn sm" id="b-merge">Merge</button>
+  <div class="rv">
+    <div class="rv-tools">
+      <div class="tg">
+        <button class="btn sm" id="m-area">Set tray area</button>
+        <button class="btn sm" id="m-select">Select</button>
+        <button class="btn sm" id="m-draw">Draw box</button>
+        <button class="btn sm" id="m-split">Split</button>
+      </div>
+      <div class="tg">
+        <button class="btn sm" id="b-del">Delete</button>
+        <button class="btn sm" id="b-merge">Merge</button>
+      </div>
     </div>
-    <label>Sensitivity <span id="thrv"></span> (lower finds more, higher ignores faint things)</label>
-    <input type="range" id="thr" min="15" max="90" value="38" style="width:100%">
+    <div class="rv-hint"><div><b id="hint-t"></b> <span id="hint"></span></div><div id="notes" class="mu warn note"></div></div>
+    <div class="rv-stage" id="stage"><canvas id="cv"></canvas></div>
+    <details class="rv-ctl" id="ctl">
+      <summary>Detection settings <span class="mu" id="ctl-s"></span></summary>
+      <label>Sensitivity <span id="thrv"></span> (lower finds more, higher ignores faint things)</label>
+      <input type="range" id="thr" min="12" max="90" value="38" style="width:100%">
+      <label>How many pieces are in the photo? <span class="mu">(optional. The app tries its settings until it finds exactly that many)</span></label>
+      <div class="row"><input type="number" id="npc" min="1" max="99" placeholder="auto" inputmode="numeric" style="width:90px"><button class="btn sm" id="b-tune">Find this many</button></div>
+      <label class="chk"><input type="checkbox" id="snap" checked> Snap drawn boxes tightly to the piece</label>
+    </details>
   </div>
   <div class="sbar">
     <button class="btn" id="b-back1">‹ Back</button>
@@ -264,21 +289,89 @@ function bgOf(d, w, area) {
     return best;
   });
 }
-function detectBoxes(d, w, h, area, thr, minFrac, glare) {
+/* ---- multi-background, colour-aware detection ---- */
+const SRGB = new Float32Array(256); for (let v = 0; v < 256; v++) { const c = v / 255; SRGB[v] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+function labOf(r, g, b, out, o) {
+  const R = SRGB[r], G = SRGB[g], B = SRGB[b];
+  let X = (0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047, Y = 0.2126 * R + 0.7152 * G + 0.0722 * B, Z = (0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883;
+  X = X > 0.008856 ? Math.cbrt(X) : 7.787 * X + 0.137931; Y = Y > 0.008856 ? Math.cbrt(Y) : 7.787 * Y + 0.137931; Z = Z > 0.008856 ? Math.cbrt(Z) : 7.787 * Z + 0.137931;
+  out[o] = 116 * Y - 16; out[o + 1] = 500 * (X - Y); out[o + 2] = 200 * (Y - Z);
+}
+let OPEN = 2;
+const WL = 0.6, SC = 0.26;   // lightness counts 0.6 as much as colour; slider units = Lab units / 0.26
+function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// learn the backgrounds in an area: k-means on a coarse grid, keep clusters that form big connected regions (pieces are small blobs)
+function bgModel(d, w, area, k) {
+  k = k || 8;
+  const bs = Math.max(2, Math.round(area.w / 170)), gw = Math.floor(area.w / bs), gh = Math.floor(area.h / bs);
+  if (gw < 4 || gh < 4) return { cl: [[50, 0, 0]], n: 1 };
+  const P = new Float32Array(gw * gh * 3), tmp = new Float32Array(3);
+  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let y = 0; y < bs; y++) for (let x = 0; x < bs; x++) { const i = ((area.y + gy * bs + y) * w + area.x + gx * bs + x) * 4; r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+    labOf(Math.round(r / n), Math.round(g / n), Math.round(b / n), tmp, 0);
+    const o = (gy * gw + gx) * 3; P[o] = tmp[0] * WL; P[o + 1] = tmp[1]; P[o + 2] = tmp[2];
+  }
+  const N = gw * gh, rnd = rng(7); const C = [];
+  const d2 = (o, c) => { const a = P[o] - c[0], b = P[o + 1] - c[1], e = P[o + 2] - c[2]; return a * a + b * b + e * e; };
+  let f = (rnd() * N) | 0; C.push([P[f * 3], P[f * 3 + 1], P[f * 3 + 2]]);
+  const md = new Float32Array(N).fill(1e30);
+  while (C.length < k) {
+    let tot = 0; for (let p = 0; p < N; p++) { md[p] = Math.min(md[p], d2(p * 3, C[C.length - 1])); tot += md[p]; }
+    if (tot < 1e-6) break;
+    let t = rnd() * tot, q = 0; for (; q < N - 1; q++) { t -= md[q]; if (t <= 0) break; }
+    C.push([P[q * 3], P[q * 3 + 1], P[q * 3 + 2]]);
+  }
+  const asg = new Int32Array(N);
+  for (let it = 0; it < 12; it++) {
+    const S = C.map(() => [0, 0, 0, 0]);
+    for (let p = 0; p < N; p++) { let bi = 0, bd = 1e30; for (let c = 0; c < C.length; c++) { const v = d2(p * 3, C[c]); if (v < bd) { bd = v; bi = c; } } asg[p] = bi; const s = S[bi]; s[0] += P[p * 3]; s[1] += P[p * 3 + 1]; s[2] += P[p * 3 + 2]; s[3]++; }
+    S.forEach((s, c) => { if (s[3]) { C[c][0] = s[0] / s[3]; C[c][1] = s[1] / s[3]; C[c][2] = s[2] / s[3]; } });
+  }
+  // a look counts as background around a spot if it covers a fair share of the neighbourhood (pieces are small next to that window)
+  const K = C.length, gx1 = gw + 1, I = [];
+  for (let c = 0; c < K; c++) {
+    const A = new Int32Array(gx1 * (gh + 1));
+    for (let y = 0; y < gh; y++) { let row = 0; for (let x = 0; x < gw; x++) { if (asg[y * gw + x] === c) row++; A[(y + 1) * gx1 + x + 1] = A[y * gx1 + x + 1] + row; } }
+    I.push(A);
+  }
+  const R = Math.max(6, Math.round(0.2 * Math.max(gw, gh))), masks = new Uint8Array(N), cl = C.map(c => [c[0] / WL, c[1], c[2]]);
+  for (let y = 0; y < gh; y++) {
+    const y0 = Math.max(0, y - R), y1 = Math.min(gh, y + R + 1);
+    for (let x = 0; x < gw; x++) {
+      const x0 = Math.max(0, x - R), x1 = Math.min(gw, x + R + 1), tot = (x1 - x0) * (y1 - y0);
+      let m = 0, bi = 0, bv = -1;
+      for (let c = 0; c < K; c++) { const A = I[c], v = A[y1 * gx1 + x1] - A[y0 * gx1 + x1] - A[y1 * gx1 + x0] + A[y0 * gx1 + x0]; if (v >= 0.10 * tot) m |= 1 << c; if (v > bv) { bv = v; bi = c; } }
+      masks[y * gw + x] = m || (1 << bi);
+    }
+  }
+  return { cl, masks, gw, gh, bs, ox: area.x, oy: area.y, n: K };
+}
+// distance (in slider units) of the pixel at data index i from the nearest background look
+function fgDist(model, d, i, tmp, x, y) {
+  labOf(d[i], d[i + 1], d[i + 2], tmp, 0);
+  let msk = 255;
+  if (model.masks) { const gx = Math.min(model.gw - 1, Math.max(0, ((x - model.ox) / model.bs) | 0)), gy = Math.min(model.gh - 1, Math.max(0, ((y - model.oy) / model.bs) | 0)); msk = model.masks[gy * model.gw + gx]; }
+  let m = 1e30; for (let c = 0; c < model.cl.length; c++) { if (!(msk & (1 << c))) continue; const q = model.cl[c], a = (tmp[0] - q[0]) * WL, b = tmp[1] - q[1], e = tmp[2] - q[2], v = a * a + b * b + e * e; if (v < m) m = v; }
+  return Math.sqrt(m) / SC;
+}
+function distMap(d, w, area, ax, ay, aw, ah, model) {
+  const dist = new Uint8Array(aw * ah), tmp = new Float32Array(3);
+  for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) dist[y * aw + x] = Math.min(255, Math.round(fgDist(model, d, ((y + ay) * w + (x + ax)) * 4, tmp, x + ax, y + ay)));
+  return dist;
+}
+function detectBoxes(d, w, h, area, thr, minFrac, glare, model, dm) {
   const ax = Math.max(0, Math.floor(area.x)), ay = Math.max(0, Math.floor(area.y));
   const aw = Math.min(w - ax, Math.floor(area.w)), ah = Math.min(h - ay, Math.floor(area.h));
-  if (aw < 4 || ah < 4) return { boxes: [], bg: [128, 128, 128] };
-  const bg = bgOf(d, w, { x: ax, y: ay, w: aw, h: ah });
+  if (aw < 4 || ah < 4) return { boxes: [], dropped: [], model: { cl: [[50, 0, 0]], n: 1 } };
+  model = model || bgModel(d, w, { x: ax, y: ay, w: aw, h: ah });
   let mask = new Uint8Array(aw * ah);
-  const dist = new Uint8Array(aw * ah), t2 = thr * thr;
-  for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) {
-    const i = ((y + ay) * w + (x + ax)) * 4;
-    const dr = d[i] - bg[0], dg = d[i + 1] - bg[1], db = d[i + 2] - bg[2], q = dr * dr + dg * dg + db * db;
-    dist[y * aw + x] = Math.min(255, Math.round(Math.sqrt(q)));
-    if (q > t2) mask[y * aw + x] = 1;
-  }
+  const dist = dm || distMap(d, w, area, ax, ay, aw, ah, model);
+  for (let p = 0; p < aw * ah; p++) if (dist[p] > thr) mask[p] = 1;
   mask = morph(mask, aw, ah, 2, true);
   mask = morph(mask, aw, ah, 2, false);
+  fillHoles(mask, aw, ah, 0.02 * aw * ah);   // lit faces and shiny parts can look like the background inside their own outline
+  mask = morph(morph(mask, aw, ah, OPEN, false), aw, ah, OPEN, true);   // opening: drops thin streaks (shadows, paper edges) but keeps pieces
   const lab = new Uint8Array(aw * ah), stack = new Int32Array(aw * ah), out = [], hist = new Uint32Array(256);
   const minArea = Math.max(30, minFrac * w * h);
   for (let s = 0; s < aw * ah; s++) {
@@ -303,7 +396,24 @@ function detectBoxes(d, w, h, area, thr, minFrac, glare) {
     for (let v = 0; v < 256; v++) { c += hist[v]; if (c >= target) { p95 = v; break; } }
     if (cnt >= minArea && ar < 5 && ar > 0.2 && bw * bh < 0.15 * aw * ah) out.push({ x: x0 + ax, y: y0 + ay, w: bw, h: bh, p95, glare: glare > 0 && p95 < glare });
   }
-  return { boxes: out.filter(b => !b.glare), dropped: out.filter(b => b.glare), bg };
+  return { boxes: out.filter(b => !b.glare), dropped: out.filter(b => b.glare), model };
+}
+function fillHoles(m, w, h, maxArea) {
+  const reach = new Uint8Array(w * h), st = new Int32Array(w * h); let sp = 0;
+  const seed = p => { if (!m[p] && !reach[p]) { reach[p] = 1; st[sp++] = p; } };
+  for (let x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { seed(y * w); seed(y * w + w - 1); }
+  const grow = () => { while (sp) { const p = st[--sp], x = p % w, y = (p / w) | 0; if (x > 0) seed(p - 1); if (x < w - 1) seed(p + 1); if (y > 0) seed(p - w); if (y < h - 1) seed(p + w); } };
+  grow();
+  const own = new Uint8Array(w * h);
+  for (let s = 0; s < w * h; s++) {
+    if (m[s] || reach[s] || own[s]) continue;
+    const comp = []; own[s] = 1; st[sp++] = s;
+    while (sp) { const p = st[--sp]; comp.push(p); const x = p % w, y = (p / w) | 0;
+      const nb = [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1];
+      for (const q of nb) if (q >= 0 && !m[q] && !reach[q] && !own[q]) { own[q] = 1; st[sp++] = q; } }
+    if (comp.length <= maxArea) for (const p of comp) m[p] = 1;
+  }
 }
 function morph(m, w, h, iters, dilate) {
   let a = m;
@@ -326,14 +436,13 @@ function morph(m, w, h, iters, dilate) {
   return a;
 }
 // Divide one box along a line the user drew. All numbers are in small-image pixels.
-function splitBox(d, w, h, bg, thr, rect, line) {
+function splitBox(d, w, h, model, thr, rect, line) {
   const x0 = Math.max(0, Math.floor(rect.x)), y0 = Math.max(0, Math.floor(rect.y));
   const x1 = Math.min(w, Math.ceil(rect.x + rect.w)), y1 = Math.min(h, Math.ceil(rect.y + rect.h));
-  const lx = line.x1 - line.x0, ly = line.y1 - line.y0, t2 = thr * thr;
+  const lx = line.x1 - line.x0, ly = line.y1 - line.y0, tmp = new Float32Array(3);
   const A = { xs: [], ys: [] }, B = { xs: [], ys: [] };
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-    const i = (y * w + x) * 4, dr = d[i] - bg[0], dg = d[i + 1] - bg[1], db = d[i + 2] - bg[2];
-    if (dr * dr + dg * dg + db * db <= t2) continue;
+    if (fgDist(model, d, (y * w + x) * 4, tmp, x, y) <= thr) continue;
     const side = (x - line.x0) * ly - (y - line.y0) * lx, T = side >= 0 ? A : B;
     T.xs.push(x); T.ys.push(y);
   }
@@ -397,14 +506,13 @@ function themeAvg(row, priceOf) {
   return { avg: v.length ? v.reduce((a, b) => a + b, 0) / v.length : null, n: v.length, of: row.sample.length };
 }
 // Try to pull a merged box apart without help: shrink the coloured area until it breaks into 2+ pieces, then grow each piece back.
-function autoSplit(d, w, h, bg, thr, rect, minArea) {
+function autoSplit(d, w, h, model, thr, rect, minArea) {
   const x0 = Math.max(0, Math.floor(rect.x)), y0 = Math.max(0, Math.floor(rect.y));
   const bw = Math.min(w - x0, Math.ceil(rect.w)), bh = Math.min(h - y0, Math.ceil(rect.h));
   if (bw < 8 || bh < 8) return null;
-  const t2 = thr * thr; let m = new Uint8Array(bw * bh);
+  const tmp = new Float32Array(3); let m = new Uint8Array(bw * bh);
   for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
-    const i = ((y + y0) * w + x + x0) * 4, dr = d[i] - bg[0], dg = d[i + 1] - bg[1], db = d[i + 2] - bg[2];
-    if (dr * dr + dg * dg + db * db > t2) m[y * bw + x] = 1;
+    if (fgDist(model, d, ((y + y0) * w + x + x0) * 4, tmp, x + x0, y + y0) > thr) m[y * bw + x] = 1;
   }
   m = morph(m, bw, bh, 2, true); m = morph(m, bw, bh, 2, false);
   const label = (mask) => {
@@ -508,6 +616,95 @@ function partType(name) {
   if (/^Minifigure, (Weapon|Shield)/i.test(n)) return "Weapons & shields";
   if (/^Minifigure, Utensil/i.test(n)) return "Handheld items";
   return "Other";
+}
+
+/* the whole "find the pieces" step: detect, then pull touching groups apart */
+function findBoxes(d, w, h, area, thr, model, dm) {
+  const res = detectBoxes(d, w, h, area, thr, 0.00035, Math.min(80, thr * 2.1), model, dm);
+  const minA = 0.00035 * w * h; let raw = res.boxes, split = 0;
+  if (raw.length >= 4) {
+    const ar = raw.map(b => b.w * b.h).sort((x, y) => x - y), med = ar[ar.length >> 1], out = [];
+    for (const b of raw) {
+      const parts = b.w * b.h > 2 * med ? autoSplit(d, w, h, res.model, thr, b, minA) : null;
+      if (parts) { out.push(...parts); split++; } else out.push(b);
+    }
+    raw = out;
+  }
+  return { boxes: raw, split, ignored: res.dropped.length, model: res.model };
+}
+/* "I have N pieces": try the sensitivity settings and keep the middle of the range that finds exactly N */
+function autoTune(d, w, h, area, model, N, from) {
+  const ax = Math.max(0, Math.floor(area.x)), ay = Math.max(0, Math.floor(area.y)), aw = Math.min(w - ax, Math.floor(area.w)), ah = Math.min(h - ay, Math.floor(area.h));
+  const dm = distMap(d, w, area, ax, ay, aw, ah, model), tries = [];
+  for (let thr = 14; thr <= 90; thr += 4) { const r = findBoxes(d, w, h, area, thr, model, dm); tries.push({ thr, n: r.boxes.length, r }); }
+  const exact = tries.filter(t => t.n === N);
+  if (exact.length) {
+    // longest run of consecutive settings that all give N; take its middle
+    let best = [], run = [];
+    for (const t of tries) { if (t.n === N) run.push(t); else { if (run.length > best.length) best = run; run = []; } }
+    if (run.length > best.length) best = run;
+    // inside that run prefer the setting whose boxes are the most alike in size (a clipped or fused box stands out), then the middle
+    const mid = best[best.length >> 1].thr, cv = r => { const a = r.boxes.map(b => Math.sqrt(b.w * b.h)), m = a.reduce((x, y) => x + y, 0) / a.length; return m ? Math.sqrt(a.reduce((x, y) => x + (y - m) * (y - m), 0) / a.length) / m : 0; };
+    let t = best[0], ts = 1e9; for (const x of best) { const s = cv(x.r) + 0.0008 * Math.abs(x.thr - mid); if (s < ts) { ts = s; t = x; } }
+    return { thr: t.thr, n: t.n, exact: true, res: t.r, stable: best.length };
+  }
+  let t = tries[0]; for (const x of tries) if (Math.abs(x.n - N) < Math.abs(t.n - N) || (Math.abs(x.n - N) === Math.abs(t.n - N) && Math.abs(x.thr - (from || 38)) < Math.abs(t.thr - (from || 38)))) t = x;
+  return { thr: t.thr, n: t.n, exact: false, res: t.r, stable: 0 };
+}
+
+/* tighten a rough box (small-image pixels) to the piece inside it */
+function snapBox(d, w, h, model, rect) {
+  const px = rect.w * 0.12, py = rect.h * 0.12;
+  const x0 = Math.max(0, Math.floor(rect.x - px)), y0 = Math.max(0, Math.floor(rect.y - py));
+  const x1 = Math.min(w, Math.ceil(rect.x + rect.w + px)), y1 = Math.min(h, Math.ceil(rect.y + rect.h + py));
+  const bw = x1 - x0, bh = y1 - y0; if (bw < 8 || bh < 8) return null;
+  const tmp = new Float32Array(3), dist = new Uint8Array(bw * bh), hist = new Float64Array(256);
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { const q = Math.min(255, Math.round(fgDist(model, d, ((y + y0) * w + x + x0) * 4, tmp, x + x0, y + y0))); dist[y * bw + x] = q; hist[q]++; }
+  // Otsu: the split between "background-like" and "piece-like" pixels inside this box
+  const tot = bw * bh; let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
+  let wB = 0, sB = 0, best = -1, thr = 12;
+  for (let t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; const wF = tot - wB; if (!wF) break; sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF); if (v > best) { best = v; thr = t; } }
+  thr = Math.max(8, thr);
+  let m = new Uint8Array(bw * bh); for (let p = 0; p < bw * bh; p++) if (dist[p] > thr) m[p] = 1;
+  m = morph(m, bw, bh, 2, true); m = morph(m, bw, bh, 2, false);   // close small gaps (printed faces)
+  // the piece is the compact blob nearest the middle of the user's box: shrink the mask until a blob like that stands alone, then grow it back
+  const cxr = rect.x + rect.w / 2 - x0, cyr = rect.y + rect.h / 2 - y0, half = Math.hypot(rect.w, rect.h) / 2;
+  const label = mk => {
+    const lab = new Int32Array(bw * bh), st = new Int32Array(bw * bh), comps = []; let id = 0;
+    for (let s = 0; s < bw * bh; s++) {
+      if (!mk[s] || lab[s]) continue; id++; let sp = 0, cnt = 0, a = 1e9, b2 = 1e9, c2 = -1, e = -1, sx = 0, sy = 0; st[sp++] = s; lab[s] = id;
+      while (sp) { const p = st[--sp], X = p % bw, Y = (p / bw) | 0; cnt++; sx += X; sy += Y; if (X < a) a = X; if (X > c2) c2 = X; if (Y < b2) b2 = Y; if (Y > e) e = Y;
+        for (let dy = -1; dy <= 1; dy++) { const ny = Y + dy; if (ny < 0 || ny >= bh) continue; for (let dx = -1; dx <= 1; dx++) { const nx = X + dx; if (nx < 0 || nx >= bw) continue; const q = ny * bw + nx; if (mk[q] && !lab[q]) { lab[q] = id; st[sp++] = q; } } } }
+      comps.push({ id, cnt, a, b: b2, c: c2, e, mx: sx / cnt, my: sy / cnt });
+    }
+    return { lab, comps };
+  };
+  const pick = comps => { let best = null, bs = 0; for (const k of comps) { const dd = Math.hypot(k.mx - cxr, k.my - cyr) / (0.9 * half), s = k.cnt * Math.max(0, 1 - dd); if (s > bs) { bs = s; best = k; } } return best; };
+  let ax = 0, ay = 0, bx = 0, by = 0, got = false, cur = m;
+  for (let k = 0; k <= 8 && !got; k++) {
+    if (k) cur = morph(cur, bw, bh, 1, false);
+    const { lab, comps } = label(cur); if (!comps.length) break;
+    const top = pick(comps); if (!top) continue;
+    const fill = top.cnt / ((top.c - top.a + 1) * (top.e - top.b + 1));
+    if (fill >= 0.5 || k === 8) {
+      let g = new Uint8Array(bw * bh); for (let p = 0; p < bw * bh; p++) if (lab[p] === top.id) g[p] = 1;
+      for (let i = 0; i < k; i++) { const gd = morph(g, bw, bh, 1, true); for (let p = 0; p < bw * bh; p++) g[p] = gd[p] && m[p] ? 1 : 0; }
+      ax = bw; ay = bh; bx = -1; by = -1; for (let p = 0; p < bw * bh; p++) if (g[p]) { const X = p % bw, Y = (p / bw) | 0; if (X < ax) ax = X; if (X > bx) bx = X; if (Y < ay) ay = Y; if (Y > by) by = Y; }
+      got = bx >= ax;
+    }
+  }
+  if (!got) return null;
+  const out = { x: ax + x0, y: ay + y0, w: bx - ax + 1, h: by - ay + 1 };
+  if (out.w * out.h < 0.08 * rect.w * rect.h || out.w * out.h > 0.97 * bw * bh) return null;
+  return out;
+}
+
+/* the background colour around a small crop: the middle value of its outer ring */
+function ringBg(d, w, h) {
+  const t = Math.max(2, Math.round(Math.min(w, h) * 0.08)), R = [], G = [], B = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (x < t || y < t || x >= w - t || y >= h - t) { const i = (y * w + x) * 4; R.push(d[i]); G.push(d[i + 1]); B.push(d[i + 2]); }
+  const med = a => { a.sort((p, q) => p - q); return a[a.length >> 1]; };
+  return [med(R), med(G), med(B)];
 }
 /* CORE-END */
 
@@ -652,6 +849,7 @@ function show(id, fromPop) {
   }
   paintHeader();
   window.scrollTo(0, 0);
+  layoutReview(); if (id === "s-review" && S.img) fit();
 }
 function goBack() {
   if (cur === "s-set") { history.back(); return; }
@@ -705,7 +903,8 @@ function adopt(src, w, h) {
   c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
   S.img = c; S.W = c.width; S.H = c.height; S.area = null; S.boxes = []; S.nid = 1; S.mode = "area";
   S.items = []; S.identSig = null; S.units = new Map(); S.unitSig = null; S.det = new Set();
-  show("s-review"); fit(); findPieces();
+  $("npc").value = ""; updCtl(); $("ctl").open = window.innerWidth >= 900;
+  show("s-review"); fit(); busyRun(() => findPieces());
 }
 
 /* ---------- live camera with flashlight button ---------- */
@@ -740,14 +939,24 @@ $("cam-shot").onclick = () => { const v = $("cam-v"); if (!v.videoWidth) return;
 
 /* ---------- step 2: find and fix boxes ---------- */
 const cv = $("cv"), cx = cv.getContext("2d");
+function layoutReview() {
+  const s = $("s-review"); document.body.classList.toggle("rv-on", cur === "s-review");
+  if (cur !== "s-review") { s.style.removeProperty("--rvh"); return; }
+  const top = s.getBoundingClientRect().top + window.scrollY - window.scrollY;
+  s.style.setProperty("--rvh", Math.max(320, Math.floor(window.innerHeight - top - 4)) + "px");
+}
 function fit() {
-  const cw = Math.min(cv.parentElement.clientWidth - 24, 900);
+  layoutReview();
+  const st = $("stage"), aw = Math.max(80, st.clientWidth), ah = Math.max(80, st.clientHeight);
+  const cw = Math.max(60, Math.min(aw, ah * S.W / S.H));
   S.sc = cw / S.W; S.dpr = window.devicePixelRatio || 1;
   cv.style.width = cw + "px"; cv.style.height = (S.H * S.sc) + "px";
   cv.width = Math.round(cw * S.dpr); cv.height = Math.round(S.H * S.sc * S.dpr);
   draw();
 }
 window.addEventListener("resize", () => { if (cur === "s-review" && S.img) fit(); });
+try { new ResizeObserver(() => { if (cur === "s-review" && S.img) fit(); }).observe($("stage")); } catch (e) {}
+window.addEventListener("orientationchange", () => setTimeout(() => { if (cur === "s-review" && S.img) fit(); }, 250));
 function draw() {
   if (!S.img) return;
   const k = S.sc * S.dpr;
@@ -756,14 +965,14 @@ function draw() {
   const lw = 2.5 / S.sc;
   cx.lineWidth = lw;
   if (S.area) { cx.strokeStyle = "#4cc38a"; cx.setLineDash([10 / S.sc, 6 / S.sc]); cx.strokeRect(S.area.x, S.area.y, S.area.w, S.area.h); cx.setLineDash([]); }
-  cx.font = (15 / S.sc) + "px -apple-system,sans-serif";
+  cx.font = (13 / S.sc) + "px -apple-system,sans-serif";
   S.boxes.forEach((b, i) => {
     cx.strokeStyle = b.sel ? "#ffd33d" : "#ff4d4d";
     if (b.sel) { cx.fillStyle = "rgba(255,211,61,.18)"; cx.fillRect(b.x, b.y, b.w, b.h); }
     cx.strokeRect(b.x, b.y, b.w, b.h);
-    const t = String(i + 1), tw = cx.measureText(t).width + 8 / S.sc;
-    cx.fillStyle = b.sel ? "#ffd33d" : "#ff4d4d"; cx.fillRect(b.x, b.y, tw, 20 / S.sc);
-    cx.fillStyle = "#000"; cx.fillText(t, b.x + 4 / S.sc, b.y + 15 / S.sc);
+    const t = String(i + 1), tw = cx.measureText(t).width + 7 / S.sc;
+    cx.fillStyle = b.sel ? "#ffd33d" : "#ff4d4d"; cx.fillRect(b.x, b.y, tw, 17 / S.sc);
+    cx.fillStyle = "#000"; cx.fillText(t, b.x + 4 / S.sc, b.y + 13 / S.sc);
   });
   const d = S.drag;
   if (d && d.moved && S.mode !== "select") {
@@ -789,8 +998,8 @@ cv.addEventListener("pointerup", e => {
   const d = S.drag; S.drag = null; if (!d) return;
   const p = pt(e); d.x1 = p.x; d.y1 = p.y;
   const r = nrect(d);
-  if (S.mode === "area" && d.moved && r.w > 20 && r.h > 20) { S.area = r; findPieces(); }
-  else if (S.mode === "draw" && d.moved && r.w * S.sc > 12 && r.h * S.sc > 12) { S.boxes.push({ id: S.nid++, x: r.x, y: r.y, w: r.w, h: r.h, sel: false }); }
+  if (S.mode === "area" && d.moved && r.w > 20 && r.h > 20) { S.area = r; findPieces(wantN()); }
+  else if (S.mode === "draw" && d.moved && r.w * S.sc > 12 && r.h * S.sc > 12) { addDrawn(r); }
   else if (S.mode === "split" && d.moved && Math.hypot(d.x1 - d.x0, d.y1 - d.y0) * S.sc > 20) doSplit(d);
   else if (S.mode === "select" && !d.moved) {
     let best = null;
@@ -805,15 +1014,16 @@ function setMode(m) {
   for (const k in MODES) $(MODES[k]).classList.toggle("on", k === m);
   setHint(); draw();
 }
-function setHint() {
-  $("hint").textContent = S.mode === "area" ? "Drag a box around just the tray or table the parts are on. The pieces are found again inside it, ignoring the keyboard, edges and glare."
-    : S.mode === "draw" ? "Drag to draw a box around one piece that was missed."
-    : S.mode === "split" ? "Drag a line across the gap between two pieces that share one box. The box is cut along your line."
-    : "Tap a box to select it. Delete removes it. Select two or more and tap Merge to combine them. If boxes are picking up the background, glare or keyboard, use Set tray area (optional).";
-}
+const HINTS = {
+  area: ["Set tray area", "Drag a box around just the tray or table, so keyboards, edges and glare are ignored."],
+  select: ["Select", "Tap a box to select it, then Delete or Merge. Delete boxes sitting on the background or an edge."],
+  draw: ["Draw box", "Drag a rough box around a missed piece. It snaps tightly to the piece."],
+  split: ["Split", "Drag a line across the gap between two pieces that share one box."]
+};
+function setHint() { const h = HINTS[S.mode] || HINTS.select; $("hint-t").textContent = h[0] + ":"; $("hint").textContent = h[1]; }
 function flash(t) {
   const h = $("hint"); h.textContent = t; h.classList.add("warn");
-  clearTimeout(flash.t); flash.t = setTimeout(() => { h.classList.remove("warn"); setHint(); }, 6000);
+  clearTimeout(flash.t); flash.t = setTimeout(() => { h.classList.remove("warn"); setHint(); }, 7000);
 }
 for (const k in MODES) $(MODES[k]).onclick = () => setMode(k);
 $("b-del").onclick = () => { S.boxes = S.boxes.filter(b => !b.sel); draw(); updCount(); };
@@ -822,49 +1032,67 @@ $("b-merge").onclick = () => {
   const x0 = Math.min(...sel.map(b => b.x)), y0 = Math.min(...sel.map(b => b.y)), x1 = Math.max(...sel.map(b => b.x + b.w)), y1 = Math.max(...sel.map(b => b.y + b.h));
   S.boxes = S.boxes.filter(b => !b.sel); S.boxes.push({ id: S.nid++, x: x0, y: y0, w: x1 - x0, h: y1 - y0, sel: false }); draw(); updCount();
 };
-$("thr").oninput = () => { $("thrv").textContent = $("thr").value; };
-$("thrv").textContent = $("thr").value;
+const wantN = () => { const n = Math.round(+$("npc").value); return n >= 1 ? n : 0; };
+$("thr").oninput = () => { $("thrv").textContent = $("thr").value; updCtl(); };
+function updCtl() { $("ctl-s").textContent = "· sensitivity " + $("thr").value + (wantN() ? " · " + wantN() + " pieces" : ""); }
+$("npc").addEventListener("input", updCtl);
+$("thrv").textContent = $("thr").value; updCtl();
 /* box found at the small working size -> box on the full photo, with a little breathing room */
 function fullBox(b, k) {
   const px = b.w * 0.04 / k, py = b.h * 0.04 / k;
   const x = Math.max(0, b.x / k - px), y = Math.max(0, b.y / k - py);
   return { id: S.nid++, x, y, w: Math.min(S.W - x, b.w / k + 2 * px), h: Math.min(S.H - y, b.h / k + 2 * py), sel: false };
 }
-function findPieces() {
+function workImage() {
   const k = Math.min(1, 700 / Math.max(S.W, S.H));
   const sm = document.createElement("canvas"); sm.width = Math.round(S.W * k); sm.height = Math.round(S.H * k);
   sm.getContext("2d").drawImage(S.img, 0, 0, sm.width, sm.height);
   const id = sm.getContext("2d").getImageData(0, 0, sm.width, sm.height);
   const a = S.area || { x: 0, y: 0, w: S.W, h: S.H };
-  const thr = +$("thr").value, minA = 0.00035 * sm.width * sm.height;
-  const res = detectBoxes(id.data, sm.width, sm.height, { x: a.x * k, y: a.y * k, w: a.w * k, h: a.h * k }, thr, 0.00035, Math.min(80, thr * 2.1));
-  S.work = { d: id.data, w: sm.width, h: sm.height, k, bg: res.bg };
-  let raw = res.boxes; S.split = 0; S.ignored = res.dropped.length;
-  if (raw.length >= 4) {
-    const ar = raw.map(b => b.w * b.h).sort((x, y) => x - y), med = ar[ar.length >> 1], out = [];
-    for (const b of raw) {
-      const parts = b.w * b.h > 2 * med ? autoSplit(id.data, sm.width, sm.height, res.bg, thr, b, minA) : null;
-      if (parts) { out.push(...parts); S.split++; } else out.push(b);
-    }
-    raw = out;
-  }
-  S.boxes = raw.map(b => fullBox(b, k));
+  return { d: id.data, w: sm.width, h: sm.height, k, area: { x: a.x * k, y: a.y * k, w: a.w * k, h: a.h * k } };
+}
+function findPieces(N) {
+  const im = workImage();
+  const model = bgModel(im.d, im.w, { x: Math.max(0, Math.floor(im.area.x)), y: Math.max(0, Math.floor(im.area.y)), w: Math.min(im.w - Math.max(0, Math.floor(im.area.x)), Math.floor(im.area.w)), h: Math.min(im.h - Math.max(0, Math.floor(im.area.y)), Math.floor(im.area.h)) });
+  S.work = { d: im.d, w: im.w, h: im.h, k: im.k, model };
+  let res, msg = "";
+  if (N) {
+    const t = autoTune(im.d, im.w, im.h, im.area, model, N, +$("thr").value);
+    res = t.res; $("thr").value = Math.max(+$("thr").min, Math.min(+$("thr").max, t.thr)); $("thrv").textContent = $("thr").value; updCtl();
+    msg = t.exact ? "Found exactly " + N + ". The sensitivity was set to " + t.thr + (t.stable < 3 ? " (a narrow fit, so check the boxes)." : ".")
+      : "Couldn't find exactly " + N + ": the closest was " + t.n + (t.n > N ? ". Extra boxes are often edges or glare: delete them, or use Set tray area." : ". Missing ones: lower Sensitivity, or use Draw box.");
+  } else res = findBoxes(im.d, im.w, im.h, im.area, +$("thr").value, model);
+  S.split = res.split; S.ignored = res.ignored; S.tuneMsg = msg;
+  S.boxes = res.boxes.map(b => fullBox(b, im.k));
   setMode("select"); updCount();
+  if (msg) flash(msg);
+}
+function addDrawn(r) {
+  const W = S.work;
+  if ($("snap").checked && W) {
+    const k = W.k, s = snapBox(W.d, W.w, W.h, W.model, { x: r.x * k, y: r.y * k, w: r.w * k, h: r.h * k });
+    if (s) { S.boxes.push(fullBox(s, k)); flash("Snapped to the piece. Wrong? Delete it and draw again, or turn off snapping under Detection settings."); return; }
+    flash("Couldn't find a clear piece inside that box, so your box was kept as drawn.");
+  }
+  S.boxes.push({ id: S.nid++, x: r.x, y: r.y, w: r.w, h: r.h, sel: false });
 }
 function doSplit(d) {
   const mx = (d.x0 + d.x1) / 2, my = (d.y0 + d.y1) / 2; let best = null;
   for (const b of S.boxes) if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h && (!best || b.w * b.h < best.w * best.h)) best = b;
   if (!best) { flash("Draw the line across a box, over the gap between the two pieces."); return; }
   const W = S.work; if (!W) return; const k = W.k;
-  const parts = splitBox(W.d, W.w, W.h, W.bg, +$("thr").value, { x: best.x * k, y: best.y * k, w: best.w * k, h: best.h * k }, { x0: d.x0 * k, y0: d.y0 * k, x1: d.x1 * k, y1: d.y1 * k });
+  const parts = splitBox(W.d, W.w, W.h, W.model, +$("thr").value, { x: best.x * k, y: best.y * k, w: best.w * k, h: best.h * k }, { x0: d.x0 * k, y0: d.y0 * k, x1: d.x1 * k, y1: d.y1 * k });
   if (!parts) { flash("That line didn't separate two pieces. Drag it right through the gap between them, from one edge of the box to the other. Or use Draw box."); return; }
   S.boxes = S.boxes.filter(b => b !== best);
   for (const p of parts) S.boxes.push(fullBox(p, k));
   S.split = 0;
   setMode("select");
 }
-$("b-find").onclick = findPieces;
-$("thr").onchange = () => { if (S.img) findPieces(); };
+const busyRun = fn => { $("count").innerHTML = '<span class="spin"></span> Working…'; setTimeout(() => { try { fn(); } catch (e) { log("find " + e.message); flash("Something went wrong finding pieces."); } updCount(); }, 30); };
+$("b-find").onclick = () => busyRun(() => findPieces(wantN()));
+$("b-tune").onclick = () => { if (!wantN()) { flash("Type how many pieces are in the photo first."); $("npc").focus(); return; } busyRun(() => findPieces(wantN())); };
+$("npc").addEventListener("keydown", e => { if (e.key === "Enter") $("b-tune").click(); });
+$("thr").onchange = () => { if (S.img) { $("npc").value = ""; findPieces(); } };
 function bigBoxes() {
   if (S.boxes.length < 4) return [];
   const ar = S.boxes.map(b => b.w * b.h).sort((a, b) => a - b), med = ar[ar.length >> 1];
@@ -900,7 +1128,8 @@ function cropBlob(b, maxDim) {
       const sc = document.createElement("canvas"), sk = Math.min(1, 56 / Math.max(c.width, c.height));
       sc.width = Math.max(8, Math.round(c.width * sk)); sc.height = Math.max(8, Math.round(c.height * sk));
       const sx = sc.getContext("2d"); sx.drawImage(c, 0, 0, sc.width, sc.height);
-      lab = photoColor(sx.getImageData(0, 0, sc.width, sc.height).data, sc.width, sc.height, S.work.bg, +$("thr").value).lab;
+      const px = sx.getImageData(0, 0, sc.width, sc.height).data;
+      lab = photoColor(px, sc.width, sc.height, ringBg(px, sc.width, sc.height), +$("thr").value).lab;
     }
   } catch (e) { log("colour read " + e.message); }
   return new Promise(res => c.toBlob(bb => res({ blob: bb, thumb: t.toDataURL("image/jpeg", 0.82), lab }), "image/jpeg", 0.9));
