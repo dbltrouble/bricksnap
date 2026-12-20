@@ -36,15 +36,18 @@ body.rv-on main{padding-bottom:0}
 .rv-tools{grid-area:tools;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
 .tg{display:flex;gap:6px;flex-wrap:wrap}
 .rv-tools .btn.on{background:var(--ac);border-color:var(--ac);color:#0a1020;outline:0}
-.rv-hint{grid-area:hint;background:var(--p);border:1px solid var(--bd);border-left:3px solid var(--ac);border-radius:10px;padding:7px 10px;font-size:13px;line-height:1.35;max-height:6.4em;overflow:auto}
-.rv-hint b{color:var(--ac)}
+.rv-hint{grid-area:hint;background:var(--p2);border:1px solid var(--bd);border-radius:10px;padding:7px 10px;font-size:13px;line-height:1.35;max-height:6.4em;overflow:auto}
+.rv-hint b{color:var(--tx)}
 .rv-hint .note{margin-top:4px}
+.tg.one{display:flex}
+.btn.del{background:transparent;border-color:#ef6b6b;color:#ef6b6b}
+.btn.del:disabled{opacity:.35;border-style:dashed;border-color:var(--bd);color:var(--mu)}
 .rv-stage{grid-area:stage;min-height:0;display:flex;align-items:center;justify-content:center;background:#000;border-radius:12px;overflow:hidden}
 .rv-ctl{grid-area:ctl;background:var(--p);border:1px solid var(--bd);border-radius:10px;padding:6px 10px;font-size:14px}
 .rv-ctl summary{cursor:pointer;font-weight:600}
 .rv-ctl label{margin:10px 0 4px}
 .rv-ctl .chk{display:flex;gap:8px;align-items:center;color:var(--tx)}
-@media (min-width:900px){.rv{grid-template-columns:270px minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"tools stage" "hint stage" "ctl stage";align-content:start}.rv-tools{flex-direction:column;align-items:stretch;gap:8px}.tg{display:grid;grid-template-columns:1fr 1fr}.rv-hint{max-height:none}.rv-ctl{align-self:start}}
+@media (min-width:900px){.tg.one{display:grid;grid-template-columns:1fr}.rv{grid-template-columns:270px minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"tools stage" "hint stage" "ctl stage";align-content:start}.rv-tools{flex-direction:column;align-items:stretch;gap:8px}.tg{display:grid;grid-template-columns:1fr 1fr}.rv-hint{max-height:none}.rv-ctl{align-self:start}}
 #s-set{max-width:640px;margin:0 auto}
 .hide{display:none!important}
 .btn{appearance:none;border:1px solid var(--bd);background:var(--p2);color:var(--tx);border-radius:10px;padding:10px 14px;font:inherit;font-weight:600}
@@ -69,13 +72,6 @@ label{display:block;margin:12px 0 4px;color:var(--mu);font-size:13px}
 .sbar{display:flex;gap:8px;align-items:center;position:sticky;bottom:0;z-index:4;background:var(--bg);padding:10px 0 calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--bd);margin-top:10px}
 .sbar .mu{flex:1;text-align:center;line-height:1.2}
 .sbar .pri{margin-left:auto}
-#camwrap{position:fixed;inset:0;background:#000;z-index:50;display:flex;flex-direction:column}
-#cam-v{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
-.camtop{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top)) 14px 0}
-.cambot{position:absolute;bottom:0;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 20px calc(20px + env(safe-area-inset-bottom))}
-#cam-msg{background:rgba(0,0,0,.55);padding:4px 10px;border-radius:8px;text-align:center;color:#fff}
-#cam-shot{width:74px;height:74px;border-radius:50%;background:#fff;border:5px solid #ffffff88;background-clip:padding-box}
-#cam-t.on{background:#ffd33d;color:#000;border-color:#ffd33d}
 .bar{height:6px;background:var(--p2);border-radius:4px;overflow:hidden;margin:8px 0}
 .bar i{display:block;height:100%;background:var(--ac);width:0}
 /* pictures */
@@ -168,12 +164,11 @@ label{display:block;margin:12px 0 4px;color:var(--mu);font-size:13px}
     <p class="mu">Lay the pieces out on a plain, light background with a little space between them. Anything touching can be split apart on the next screen.</p>
     <div class="row">
       <button class="btn pri" id="b-cam">Take photo</button>
-      <button class="btn" id="b-live">Camera with light</button>
       <button class="btn" id="b-lib">Choose photo</button>
     </div>
     <input type="file" id="f-cam" accept="image/*" capture="environment" class="hide">
     <input type="file" id="f-lib" accept="image/*" class="hide">
-    <p class="mu" style="margin-bottom:0"><b>Take photo</b> uses your phone's own camera app (full resolution). <b>Camera with light</b> opens a camera inside BrickSnap with a flashlight button (lower resolution).</p>
+    <p class="mu" style="margin-bottom:0"><b>Take photo</b> uses your phone's own camera app (full resolution). To use the flash, switch it on in that camera app. <b>Choose photo</b> picks one you already took.</p>
   </div>
   <div id="needset" class="card warn hide">Open ⚙︎ and enter your relay URL and app key first.</div>
 </section>
@@ -187,9 +182,8 @@ label{display:block;margin:12px 0 4px;color:var(--mu);font-size:13px}
         <button class="btn sm" id="m-draw">Draw box</button>
         <button class="btn sm" id="m-split">Split</button>
       </div>
-      <div class="tg">
-        <button class="btn sm" id="b-del">Delete</button>
-        <button class="btn sm" id="b-merge">Merge</button>
+      <div class="tg one">
+        <button class="btn sm del" id="b-del" disabled>Delete</button>
       </div>
     </div>
     <div class="rv-hint"><div><b id="hint-t"></b> <span id="hint"></span></div><div id="notes" class="mu warn note"></div></div>
@@ -259,12 +253,6 @@ label{display:block;margin:12px 0 4px;color:var(--mu);font-size:13px}
 </section>
 
 </main>
-
-<div id="camwrap" class="hide">
-  <video id="cam-v" playsinline muted autoplay></video>
-  <div class="camtop"><button class="btn" id="cam-x">✕ Close</button><button class="btn" id="cam-t">🔦 Light</button></div>
-  <div class="cambot"><div id="cam-msg"></div><button id="cam-shot" aria-label="Take photo"></button></div>
-</div>
 
 <script>
 /* CORE-START (pure functions, tested outside the browser) */
@@ -860,7 +848,6 @@ function goBack() {
 $("back").onclick = goBack;
 $("steps").addEventListener("click", e => { const li = e.target.closest("li"); if (!li) return; const id = li.dataset.s; if (id !== cur && canShow(id)) show(id); });
 window.addEventListener("popstate", e => {
-  if (!$("camwrap").classList.contains("hide")) { closeCam(); try { history.pushState({ s: cur, i: (history.state && history.state.i) || 0 }, ""); } catch (x) {} return; }
   const id = e.state && e.state.s;
   show(id && canShow(id) ? id : "s-photo", true);
   if (cur === "s-review") fit();
@@ -906,36 +893,6 @@ function adopt(src, w, h) {
   $("npc").value = ""; updCtl(); $("ctl").open = window.innerWidth >= 900;
   show("s-review"); fit(); busyRun(() => findPieces());
 }
-
-/* ---------- live camera with flashlight button ---------- */
-let camStream = null, torchOn = false;
-async function openCam() {
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $("f-cam").click(); return; }
-  try {
-    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false });
-  } catch (e) { log("camera " + e.name + " " + e.message); alert("Couldn't start the camera (" + e.name + "). Allow camera access for this site, or use Take photo."); return; }
-  const v = $("cam-v"); v.srcObject = camStream;
-  $("camwrap").classList.remove("hide");
-  try { await v.play(); } catch (e) {}
-  torchOn = false; paintTorch();
-  const st = camStream.getVideoTracks()[0].getSettings ? camStream.getVideoTracks()[0].getSettings() : {};
-  $("cam-msg").textContent = "Camera " + (st.width || v.videoWidth) + " × " + (st.height || v.videoHeight);
-}
-function closeCam() {
-  if (camStream) camStream.getTracks().forEach(t => t.stop());
-  camStream = null; torchOn = false; $("cam-v").srcObject = null; $("camwrap").classList.add("hide");
-}
-function paintTorch() { $("cam-t").classList.toggle("on", torchOn); }
-async function toggleTorch() {
-  const t = camStream && camStream.getVideoTracks()[0]; if (!t) return;
-  try {
-    await t.applyConstraints({ advanced: [{ torch: !torchOn }] });
-    torchOn = !torchOn; paintTorch();
-    $("cam-msg").textContent = torchOn ? "Light on. If your phone's light isn't lit, this browser doesn't allow it." : "Light off";
-  } catch (e) { log("torch " + e.name + " " + e.message); $("cam-msg").textContent = "This browser doesn't allow the light. Use Take photo and the camera's own flash instead."; }
-}
-$("b-live").onclick = openCam; $("cam-x").onclick = closeCam; $("cam-t").onclick = toggleTorch;
-$("cam-shot").onclick = () => { const v = $("cam-v"); if (!v.videoWidth) return; adopt(v, v.videoWidth, v.videoHeight); closeCam(); };
 
 /* ---------- step 2: find and fix boxes ---------- */
 const cv = $("cv"), cx = cv.getContext("2d");
@@ -1016,7 +973,7 @@ function setMode(m) {
 }
 const HINTS = {
   area: ["Set tray area", "Drag a box around just the tray or table, so keyboards, edges and glare are ignored."],
-  select: ["Select", "Tap a box to select it, then Delete or Merge. Delete boxes sitting on the background or an edge."],
+  select: ["Select", "Tap a box to select it (tap again to unselect), then press Delete. Use it on boxes sitting on the background or an edge."],
   draw: ["Draw box", "Drag a rough box around a missed piece. It snaps tightly to the piece."],
   split: ["Split", "Drag a line across the gap between two pieces that share one box."]
 };
@@ -1027,11 +984,6 @@ function flash(t) {
 }
 for (const k in MODES) $(MODES[k]).onclick = () => setMode(k);
 $("b-del").onclick = () => { S.boxes = S.boxes.filter(b => !b.sel); draw(); updCount(); };
-$("b-merge").onclick = () => {
-  const sel = S.boxes.filter(b => b.sel); if (sel.length < 2) return;
-  const x0 = Math.min(...sel.map(b => b.x)), y0 = Math.min(...sel.map(b => b.y)), x1 = Math.max(...sel.map(b => b.x + b.w)), y1 = Math.max(...sel.map(b => b.y + b.h));
-  S.boxes = S.boxes.filter(b => !b.sel); S.boxes.push({ id: S.nid++, x: x0, y: y0, w: x1 - x0, h: y1 - y0, sel: false }); draw(); updCount();
-};
 const wantN = () => { const n = Math.round(+$("npc").value); return n >= 1 ? n : 0; };
 $("thr").oninput = () => { $("thrv").textContent = $("thr").value; updCtl(); };
 function updCtl() { $("ctl-s").textContent = "· sensitivity " + $("thr").value + (wantN() ? " · " + wantN() + " pieces" : ""); }
@@ -1101,6 +1053,7 @@ function bigBoxes() {
 function updCount() {
   const n = S.boxes.length, sel = S.boxes.filter(b => b.sel).length;
   $("count").textContent = (n ? n + " piece" + (n === 1 ? "" : "s") : "No pieces") + (sel ? " · " + sel + " selected" : "");
+  $("b-del").disabled = !sel; $("b-del").textContent = sel ? "Delete (" + sel + ")" : "Delete";
   $("b-ident").disabled = !n;
   const notes = [], big = bigBoxes();
   if (S.split) notes.push("Pulled " + S.split + " touching group" + (S.split === 1 ? "" : "s") + " apart automatically.");
