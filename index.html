@@ -121,7 +121,7 @@ label{display:block;margin:12px 0 4px;color:var(--mu);font-size:13px}
 .trow .car{color:var(--mu);font-size:10px;transition:transform .15s}
 .trow.open .car{transform:rotate(90deg)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(94px,1fr));gap:8px;padding:2px 0 10px}
-.tile{background:var(--p2);border-radius:10px;padding:6px;text-align:center;min-width:0}
+.tile{display:block;background:var(--p2);border-radius:10px;padding:6px;text-align:center;min-width:0;color:inherit;text-decoration:none}
 .tile .ph{border-radius:8px}
 .tn{font-size:11px;line-height:1.25;margin-top:5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--mu);min-height:2.5em}
 .tv{font-weight:700;font-size:14px;margin-top:2px}
@@ -1049,7 +1049,7 @@ function tilesHtml(r) {
   if (!r.loading) list.sort((a, b) => { const pa = priceOf(a.no), pb = priceOf(b.no); return ((pb && pb.avg) || -1) - ((pa && pa.avg) || -1); });
   return '<div class="tiles">' + list.map(f => {
     const q = priceOf(f.no), v = q ? (q.failed ? "error" : q.avg > 0 ? usd(q.avg) : "no sales") : r.loading ? '<span class="spin"></span>' : "not priced";
-    return '<div class="tile"><div class="ph"><img src="' + esc(blImg("MINIFIG", f.no)) + '" referrerpolicy="no-referrer" loading="lazy" alt=""></div><div class="tn">' + T(f.name) + '</div><div class="tv' + (q && q.avg > 0 ? "" : " mu") + '">' + v + "</div></div>";
+    return '<a class="tile" href="' + esc(blPage("MINIFIG", f.no)) + '" target="_blank" rel="noopener"><div class="ph"><img src="' + esc(blImg("MINIFIG", f.no)) + '" referrerpolicy="no-referrer" loading="lazy" alt=""></div><div class="tn">' + T(f.name) + '</div><div class="tv' + (q && q.avg > 0 ? "" : " mu") + '">' + v + "</div></a>";
   }).join("") + "</div>" + (!r.loading && r.sample.length < r.count ? '<div class="mu" style="margin-bottom:8px">Priced ' + r.sample.length + " of " + r.count + " minifigs in this theme.</div>" : "");
 }
 function valHtml(u) {
