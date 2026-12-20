@@ -91,6 +91,13 @@ label{display:block;margin:12px 0 4px;color:var(--mu);font-size:13px}
 .cc span{display:block;line-height:1.2;margin-top:3px}
 .ucol{margin-top:4px}
 /* values */
+.frow{display:flex;align-items:flex-start;gap:8px;margin:8px 0}
+.frow>b{flex:0 0 66px;font-size:12px;color:var(--mu);font-weight:600;padding-top:7px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--bd,#2a3040);background:var(--p2);color:inherit;border-radius:999px;padding:5px 11px;font-size:13px;cursor:pointer;font-family:inherit}
+.chip.on{background:var(--ac,#5b9dff);border-color:var(--ac,#5b9dff);color:#0b1020;font-weight:600}
+.chip .k{opacity:.65;font-size:11px;margin-left:4px}
+.nomatch{padding:14px;color:var(--mu);font-size:14px}
 .sec{display:flex;align-items:baseline;gap:8px;margin:20px 0 10px;font-size:18px}
 .sec .n{color:var(--mu);font-size:13px;font-weight:400}
 #rep-m{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-items:start}
@@ -187,13 +194,14 @@ label{display:block;margin:12px 0 4px;color:var(--mu);font-size:13px}
   <div id="idlist"></div>
   <div class="sbar">
     <button class="btn" id="b-back2">‹ Back</button>
-    <button class="btn pri" id="b-values" disabled>Get values</button>
+    <button class="btn pri" id="b-values" disabled>Get results</button>
   </div>
 </section>
 
 <section id="s-report" class="hide">
   <div class="card" id="sum" style="margin-top:0"></div>
   <div class="row" style="margin-bottom:4px"><button class="btn sm" id="b-copy">Copy report</button></div>
+  <div id="filt" class="hide"></div>
   <div id="reps">
     <div id="sec-m" class="hide"><h2 class="sec">Minifigures <span class="n" id="cnt-m"></span></h2><div id="rep-m"></div></div>
     <div id="sec-p" class="hide"><h2 class="sec">Parts <span class="n" id="cnt-p"></span></h2><div id="rep-p"></div></div>
@@ -486,6 +494,21 @@ function tenFlags(figs, priceOf, busy) {
   const complete = unpriced === 0, any = over || under, fl = yes => yes ? "Yes" : (complete && any) ? "No" : "\u2014";
   return { over: fl(over), under: fl(under), checked, total: figs.length, complete, busy: !!busy && !complete };
 }
+
+/* the "part type" chip for a BrickLink category name */
+const PTYPES = ["Torso", "Legs", "Head", "Hair", "Headgear", "Body wear", "Weapons & shields", "Handheld items", "Other"];
+function partType(name) {
+  const n = dec(name || "");
+  if (/^Minifigure, Torso/i.test(n)) return "Torso";
+  if (/^Minifigure, Legs/i.test(n)) return "Legs";
+  if (/^Minifigure, Head(, Modified)?$/i.test(n)) return "Head";
+  if (/^Minifigure, Hair/i.test(n)) return "Hair";
+  if (/^Minifigure, Headgear/i.test(n)) return "Headgear";
+  if (/^Minifigure, Body Wear/i.test(n)) return "Body wear";
+  if (/^Minifigure, (Weapon|Shield)/i.test(n)) return "Weapons & shields";
+  if (/^Minifigure, Utensil/i.test(n)) return "Handheld items";
+  return "Other";
+}
 /* CORE-END */
 
 const $ = id => document.getElementById(id);
@@ -596,7 +619,7 @@ const boxSig = () => JSON.stringify(S.boxes.map(b => [b.x, b.y, b.w, b.h].map(Ma
 const unitSigNow = () => S.items.map(it => (it.skip || it.pick < 0 || !it.cands[it.pick]) ? "-" : it.cands[it.pick].type + ":" + it.cands[it.pick].no + ":" + (it.color && it.cands[it.pick].type === "PART" ? it.color.id : 0)).join("|");
 
 /* ---------- navigation: steps bar, Back buttons, browser/phone back ---------- */
-const ORDER = ["s-photo", "s-review", "s-id", "s-report"], LABEL = ["Photo", "Pieces", "Identify", "Values"];
+const ORDER = ["s-photo", "s-review", "s-id", "s-report"], LABEL = ["Photo", "Pieces", "Identify", "Results"];
 let cur = "s-photo";
 $("steps").innerHTML = ORDER.map((s, i) => '<li data-s="' + s + '"><i>' + (i + 1) + "</i><span>" + LABEL[i] + "</span></li>").join("");
 function canShow(id) {
@@ -970,7 +993,7 @@ function renderId() {
   }).join("");
   const n = S.items.filter(i => i.pick >= 0 && !i.skip).length, settled = S.items.every(it => it.state !== "wait" && it.state !== "busy" && !it.colorBusy);
   $("b-values").disabled = !n || !settled;
-  $("b-values").textContent = n ? "Get values (" + n + ")" : "Get values";
+  $("b-values").textContent = n ? "Get results (" + n + ")" : "Get results";
   paintHeader();
 }
 $("idlist").addEventListener("click", async e => {
@@ -984,8 +1007,9 @@ $("idlist").addEventListener("click", async e => {
 });
 $("b-back2").onclick = goBack;
 
-/* ---------- step 4: values ---------- */
+/* ---------- step 4: results ---------- */
 $("b-values").onclick = async () => {
+  S.fType.clear(); S.fTheme.clear();
   const sig = unitSigNow();
   if (S.units.size && S.unitSig === sig) { show("s-report"); renderReport(); return; }
   S.units = new Map(); S.unitSig = sig;
@@ -1006,7 +1030,7 @@ async function runUnit(u) {
   const pc = u.cp ? u.cid : 0;
   try {
     u.price = await price(u.type, u.no, pc); sched();
-    if (u.type === "PART") { u.fig = await figsFor(u.no, pc); await figPrices(u); }
+    if (u.type === "PART") { try { const pi = await itemInfo("PART", u.no); u.pcat = pi.cat; } catch (e) { log("part info " + e.message); } u.fig = await figsFor(u.no, pc); await figPrices(u); }
     else { try { const info = await itemInfo("MINIFIG", u.no); u.name = info.name || u.name; u.cat = info.cat; } catch (e) { log("info " + e.message); } }
     u.st = "done";
   } catch (e) { u.st = "err"; u.err = /404|not exist|not found/i.test(e.message) ? "Not found in BrickLink (check the ID)" : e.message; }
@@ -1105,6 +1129,37 @@ function unitHtml(u) {
   }
   return h + "</div>";
 }
+S.fType = new Set(); S.fTheme = new Set();
+const typeOf = u => { const c = S.cats && S.cats[u.pcat]; return u.pcat && c ? partType(c.name) : "Other"; };
+const themesOfPart = u => (u.rows || []).map(r => r.name);
+const themeOfFig = u => u.cat ? themeName(S.cats || {}, u.cat, "root") : null;
+function matchPart(u) {
+  if (u.st === "wait" || u.st === "busy") return true;
+  if (S.fType.size && !S.fType.has(typeOf(u))) return false;
+  if (S.fTheme.size && !themesOfPart(u).some(n => S.fTheme.has(n))) return false;
+  return true;
+}
+function matchFig(u) {
+  if (!S.fTheme.size || u.st === "wait" || u.st === "busy") return true;
+  const th = themeOfFig(u); return !!th && S.fTheme.has(th);
+}
+function chipRow(label, list, sel, kind) {
+  return '<div class="frow"><b>' + label + '</b><div class="chips"><button class="chip' + (sel.size ? "" : " on") + '" data-k="' + kind + '" data-v="">All</button>' +
+    list.map(([n, c]) => '<button class="chip' + (sel.has(n) ? " on" : "") + '" data-k="' + kind + '" data-v="' + esc(n) + '">' + T(n) + '<span class="k">' + c + "</span></button>").join("") + "</div></div>";
+}
+function filtersHtml(ms, ps) {
+  const tc = new Map(), ty = new Map();
+  for (const u of ms) { const th = themeOfFig(u); if (th) tc.set(th, (tc.get(th) || 0) + 1); }
+  for (const u of ps) { for (const n of new Set(themesOfPart(u))) tc.set(n, (tc.get(n) || 0) + 1); if (u.st !== "wait" && u.st !== "busy") { const k = typeOf(u); ty.set(k, (ty.get(k) || 0) + 1); } }
+  for (const n of S.fTheme) if (!tc.has(n)) tc.set(n, 0);
+  for (const n of S.fType) if (!ty.has(n)) ty.set(n, 0);
+  const themes = [...tc].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+  const types = PTYPES.filter(n => ty.has(n)).map(n => [n, ty.get(n)]);
+  let h = "";
+  if (ps.length && types.length) h += chipRow("Part type", types, S.fType, "type");
+  if (themes.length) h += chipRow("Theme", themes, S.fTheme, "theme");
+  return h;
+}
 function renderReport() {
   const us = [...S.units.values()];
   let total = 0, pieces = 0, unpriced = 0, busy = 0;
@@ -1113,10 +1168,20 @@ function renderReport() {
     '<div class="mu">' + us.length + " different item" + (us.length === 1 ? "" : "s") + " · " + pieces + " piece" + (pieces === 1 ? "" : "s") + (unpriced ? " · " + unpriced + " with no recent sales" : "") + (busy ? ' · <span class="spin"></span> working on ' + busy : "") + " · " + blCalls + " BrickLink calls so far</div>";
   us.sort((a, b) => ((b.price ? b.price.avg : -1) - (a.price ? a.price.avg : -1)));
   const ms = us.filter(u => u.type === "MINIFIG"), ps = us.filter(u => u.type === "PART");
-  $("sec-m").classList.toggle("hide", !ms.length); $("cnt-m").textContent = ms.length; $("rep-m").innerHTML = ms.map(miniHtml).join("");
-  $("sec-p").classList.toggle("hide", !ps.length); $("cnt-p").textContent = ps.length; $("rep-p").innerHTML = ps.map(unitHtml).join("");
+  const fh = filtersHtml(ms, ps); $("filt").innerHTML = fh; $("filt").classList.toggle("hide", !fh);
+  const fm = ms.filter(matchFig), fp = ps.filter(matchPart), on = S.fType.size || S.fTheme.size;
+  const none = '<div class="nomatch">Nothing here matches the filters.</div>';
+  const cnt = (a, b) => on && a.length !== b.length ? a.length + " of " + b.length : String(b.length);
+  $("sec-m").classList.toggle("hide", !ms.length); $("cnt-m").textContent = cnt(fm, ms); $("rep-m").innerHTML = fm.length ? fm.map(miniHtml).join("") : (ms.length ? none : "");
+  $("sec-p").classList.toggle("hide", !ps.length); $("cnt-p").textContent = cnt(fp, ps); $("rep-p").innerHTML = fp.length ? fp.map(unitHtml).join("") : (ps.length ? none : "");
   paintHeader();
 }
+$("filt").addEventListener("click", e => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  const set = b.dataset.k === "type" ? S.fType : S.fTheme, v = b.dataset.v;
+  if (!v) set.clear(); else if (set.has(v)) set.delete(v); else set.add(v);
+  renderReport();
+});
 /* one click handler: Check remaining; a theme row opens its tiles; anywhere else on the card opens the details */
 $("reps").addEventListener("click", e => {
   const ca = e.target.closest('[data-act="checkall"]');
