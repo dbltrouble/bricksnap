@@ -66,8 +66,8 @@ label{display:block;margin:12px 0 4px;color:var(--mu);font-size:13px}
 .ph{position:relative;aspect-ratio:1/1;background:#eceef2;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#555}
 .ph img{width:100%;height:100%;object-fit:contain;display:block}
 /* identify */
-#idlist,#rep{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:12px;align-items:start}
-#idlist .card,#rep .card{margin:0}
+#idlist,#rep-p{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:12px;align-items:start}
+#idlist .card,#rep-p .card,#rep-m .card{margin:0}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .pair figure{margin:0;min-width:0}
 .pair figcaption{font-size:12px;color:var(--mu);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -80,7 +80,28 @@ label{display:block;margin:12px 0 4px;color:var(--mu);font-size:13px}
 .alt img{width:100%;height:100%;object-fit:contain;display:block}
 .alt span{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.65);color:#fff;font-size:10px;line-height:1.5;text-align:center}
 .acts{margin-top:8px;gap:6px}
+/* colour */
+.sw{display:inline-block;width:14px;height:14px;border-radius:50%;border:1px solid #ffffff55;vertical-align:-2px;margin-right:6px;flex:none}
+.colrow{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.colbtn{display:inline-flex;align-items:center}
+.cpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px;margin-top:8px;max-height:260px;overflow-y:auto}
+.cc{background:var(--p2);border:2px solid transparent;border-radius:10px;padding:4px;color:var(--tx);font-size:10px;text-align:center}
+.cc.on{border-color:var(--ac)}
+.cc .ph{border-radius:6px}
+.cc span{display:block;line-height:1.2;margin-top:3px}
+.ucol{margin-top:4px}
 /* values */
+.sec{display:flex;align-items:baseline;gap:8px;margin:20px 0 10px;font-size:18px}
+.sec .n{color:var(--mu);font-size:13px;font-weight:400}
+#rep-m{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-items:start}
+.mcard{padding:10px}
+.mcard .mv{margin-top:8px}
+.mcard .val{font-size:22px}
+.mth{font-size:12px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+.flags{margin-top:8px;font-size:13px;cursor:default}
+.flags>div:not(.fnote){display:flex;justify-content:space-between;gap:10px;padding:3px 0;color:var(--mu)}
+.flags b{color:var(--tx)}.flags b.ok{color:var(--ok)}
+.fnote{margin-top:4px}
 .ucard{cursor:pointer}
 .uh{display:flex;gap:12px;align-items:center}
 .uh .ph{width:104px;flex:none}
@@ -172,13 +193,11 @@ label{display:block;margin:12px 0 4px;color:var(--mu);font-size:13px}
 
 <section id="s-report" class="hide">
   <div class="card" id="sum" style="margin-top:0"></div>
-  <div class="row" style="margin-bottom:10px">
-    <span class="mu">Group by</span>
-    <button class="btn sm on" id="g-root">Theme</button>
-    <button class="btn sm" id="g-leaf">Sub-theme</button>
-    <button class="btn sm" id="b-copy">Copy report</button>
+  <div class="row" style="margin-bottom:4px"><button class="btn sm" id="b-copy">Copy report</button></div>
+  <div id="reps">
+    <div id="sec-m" class="hide"><h2 class="sec">Minifigures <span class="n" id="cnt-m"></span></h2><div id="rep-m"></div></div>
+    <div id="sec-p" class="hide"><h2 class="sec">Parts <span class="n" id="cnt-p"></span></h2><div id="rep-p"></div></div>
   </div>
-  <div id="rep"></div>
   <div class="sbar">
     <button class="btn" id="b-back3">‹ Back</button>
     <button class="btn pri" id="b-new">New photo</button>
@@ -190,8 +209,7 @@ label{display:block;margin:12px 0 4px;color:var(--mu);font-size:13px}
     <div class="big">Settings</div>
     <label>Relay URL</label><input type="text" id="set-url" autocapitalize="off" autocorrect="off">
     <label>App key (same one BrickCheck uses)</label><input type="password" id="set-key" autocomplete="off">
-    <label>Most minifigs to price per theme</label><input type="number" id="set-per" min="1" max="30">
-    <label>Most minifigs to price per part</label><input type="number" id="set-max" min="5" max="150">
+    <label>Minifigs to price automatically per part (you can price the rest with a tap)</label><input type="number" id="set-max" min="1" max="150">
     <div class="row" style="margin-top:14px">
       <button class="btn pri" id="b-save">Save and test</button>
       <button class="btn" id="b-close">Close</button>
@@ -358,15 +376,11 @@ function groupThemes(figs, cats, mode) {
   rows.sort((a, b) => b.count - a.count || (a.name < b.name ? -1 : 1));
   return rows;
 }
-function pickSamples(rows, perTheme, budget) {
-  let left = budget;
-  for (const r of rows) {
-    r.sample = [];
-    const k = Math.min(perTheme, r.count, left);
-    if (k <= 0) continue;
-    for (let i = 0; i < k; i++) r.sample.push(r.figs[Math.floor(i * r.count / k)]);
-    left -= k;
-  }
+function pickSamples(rows, budget) {
+  // spread the priced minifigs across themes: one per theme (biggest themes first), then a second round, until the budget is used
+  const k = rows.map(() => 0); let left = budget, prog = true;
+  while (left > 0 && prog) { prog = false; for (let i = 0; i < rows.length && left > 0; i++) if (k[i] < rows[i].count) { k[i]++; left--; prog = true; } }
+  rows.forEach((r, i) => { r.sample = []; for (let j = 0; j < k[i]; j++) r.sample.push(r.figs[Math.floor(j * r.count / k[i])]); });
   return rows;
 }
 function themeAvg(row, priceOf) {
@@ -423,6 +437,55 @@ function autoSplit(d, w, h, bg, thr, rect, minArea) {
   }
   return null;
 }
+
+function rgb2lab(r, g, b) {
+  const f = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  const R = f(r), G = f(g), B = f(b);
+  const X = (0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047, Y = 0.2126 * R + 0.7152 * G + 0.0722 * B, Z = (0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883;
+  const t = v => v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116;
+  return [116 * t(Y) - 16, 500 * (t(X) - t(Y)), 200 * (t(Y) - t(Z))];
+}
+// The piece's colour from a small crop (RGBA data): background removed, tray tint corrected, middle value of what is left.
+function photoColor(d, w, h, bg, thr) {
+  const m = (bg[0] + bg[1] + bg[2]) / 3, gain = bg.map(v => v > 0 ? m / v : 1), t2 = thr * thr;
+  const x0 = Math.floor(w * 0.15), x1 = Math.ceil(w * 0.85), y0 = Math.floor(h * 0.15), y1 = Math.ceil(h * 0.85);
+  const fg = [], all = [];
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const i = (y * w + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2];
+    const px = rgb2lab(Math.min(255, r * gain[0]), Math.min(255, g * gain[1]), Math.min(255, b * gain[2]));
+    all.push(px);
+    const dr = r - bg[0], dg = g - bg[1], db = b - bg[2];
+    if (dr * dr + dg * dg + db * db > t2 && !(Math.min(r, g, b) > 238)) fg.push(px);
+  }
+  const use = fg.length >= 0.08 * all.length ? fg : all, med = (a, k) => { const v = a.map(p => p[k]).sort((x, y) => x - y); return v[v.length >> 1]; };
+  // shadows are grey, so when a fair share of the piece is clearly coloured, go by those pixels; a grey/black piece goes by its darker pixels
+  const col = use.filter(p => Math.hypot(p[1], p[2]) > 14);
+  if (col.length >= 0.2 * use.length) return { lab: [med(col, 0), med(col, 1), med(col, 2)], n: col.length, faint: use === all };
+  const Ls = use.map(p => p[0]).sort((x, y) => x - y);
+  return { lab: [Ls[Math.floor(Ls.length * 0.25)], med(use, 1), med(use, 2)], n: use.length, faint: use === all };
+}
+// nearest of a part's known colours (cols: {id,name,hex,qty}); lab is photoColor().lab. Popular colours win close calls.
+function pickColor(lab, cols) {
+  const hexLab = hx => { const n = parseInt(hx, 16); return rgb2lab((n >> 16) & 255, (n >> 8) & 255, n & 255); };
+  let best = null, bs = 1e9;
+  for (const c of cols) {
+    const q = hexLab(c.hex), de = lab ? Math.hypot(lab[0] - q[0], lab[1] - q[1], lab[2] - q[2]) : 0, sc = de - 2 * Math.log10((c.qty || 0) + 1);
+    if (sc < bs) { bs = sc; best = c; }
+  }
+  return best;
+}
+// The two "$10" lines. Exactly $10 counts as over. A dash means not certain or no sales.
+function tenFlags(figs, priceOf, busy) {
+  if (!figs.length) return { over: "No", under: "No", checked: 0, total: 0, complete: true, busy: false };
+  let over = false, under = false, unpriced = 0, checked = 0;
+  for (const f of figs) {
+    const q = priceOf(f.no); if (!q) { unpriced++; continue; }
+    checked++; if (q.failed || !(q.avg > 0)) continue;
+    if (q.avg >= 10) over = true; else under = true;
+  }
+  const complete = unpriced === 0, any = over || under, fl = yes => yes ? "Yes" : (complete && any) ? "No" : "\u2014";
+  return { over: fl(over), under: fl(under), checked, total: figs.length, complete, busy: !!busy && !complete };
+}
 /* CORE-END */
 
 const $ = id => document.getElementById(id);
@@ -432,16 +495,19 @@ const usd = v => "$" + (Number(v) || 0).toFixed(2);
 const blImg = (type, no) => "https://img.bricklink.com/ItemImage/" + (type === "MINIFIG" ? "MN" : "PN") + "/0/" + encodeURIComponent(no) + ".png";
 const blPage = (type, no) => "https://www.bricklink.com/v2/catalog/catalogitem.page?" + (type === "MINIFIG" ? "M" : "P") + "=" + encodeURIComponent(no);
 /* a picture that falls back to a second address, then hides itself */
-const pic = (src, fb) => '<img src="' + esc(src) + '" data-fb="' + esc(fb || "") + '" referrerpolicy="no-referrer" alt="">';
+const pic = (src, fbs) => '<img src="' + esc(src) + '" data-fb="' + esc((fbs || []).filter(Boolean).join("\n")) + '" referrerpolicy="no-referrer" alt="">';
 document.addEventListener("error", e => {
   const im = e.target; if (!im || im.tagName !== "IMG" || !im.dataset) return;
-  if (im.dataset.fb && !im.dataset.tried) { im.dataset.tried = "1"; im.src = im.dataset.fb; } else im.style.visibility = "hidden";
+  const list = (im.dataset.fb || "").split("\n").filter(Boolean);
+  if (list.length) { im.src = list.shift(); im.dataset.fb = list.join("\n"); } else im.style.visibility = "hidden";
 }, true);
 
 /* ---------- settings, cache, log ---------- */
-const DEF = { url: "https://brickcheck-relay.dblyle.workers.dev", key: "", per: 8, max: 40 };
+const DEF = { url: "https://brickcheck-relay.dblyle.workers.dev", key: "", max: 10 };
 let CFG = Object.assign({}, DEF);
 try { Object.assign(CFG, JSON.parse(localStorage.getItem("bp_settings") || "{}")); } catch (e) {}
+if (!CFG.v || CFG.v < 2) CFG.max = DEF.max;   /* an older saved limit (40) is replaced by the new default of 10 */
+CFG.v = 2; delete CFG.per;
 const LOG = []; let blCalls = 0;
 function log(s) { LOG.push(new Date().toISOString().slice(11, 19) + " " + s); if (LOG.length > 300) LOG.shift(); }
 const CK = "bp_c_";
@@ -472,18 +538,18 @@ async function bl(path) {
   if (j.meta && j.meta.code >= 400) throw new Error(j.meta.message || ("BrickLink " + j.meta.code));
   return j.data;
 }
-async function price(type, no) {
-  const k = "p:" + type + ":" + no, c = cget(k, 3);
+async function price(type, no, cid) {
+  const k = "p:" + type + ":" + no + (cid ? ":c" + cid : ""), c = cget(k, 3);
   if (c) return c;
-  const d = await bl("items/" + type + "/" + encodeURIComponent(no) + "/price?guide_type=sold&new_or_used=U&currency_code=USD");
+  const d = await bl("items/" + type + "/" + encodeURIComponent(no) + "/price?guide_type=sold&new_or_used=U&currency_code=USD" + (cid ? "&color_id=" + cid : ""));
   const out = { avg: +d.avg_price || 0, qavg: +d.qty_avg_price || 0, sold: +d.total_quantity || 0, lots: +d.unit_quantity || 0 };
   cset(k, out);
   return out;
 }
-async function figsFor(no) {
-  const k = "s:" + no, c = cget(k, 7);
+async function figsFor(no, cid) {
+  const k = "s:" + no + (cid ? ":c" + cid : ""), c = cget(k, 7);
   if (c) return c;
-  const d = await bl("items/PART/" + encodeURIComponent(no) + "/supersets");
+  const d = await bl("items/PART/" + encodeURIComponent(no) + "/supersets" + (cid ? "?color_id=" + cid : ""));
   const figs = new Map(), sets = new Set();
   for (const grp of d || []) for (const e of grp.entries || []) {
     const it = e.item || {};
@@ -525,9 +591,9 @@ async function pool(list, n, fn) {
 
 /* ---------- state ---------- */
 const S = { img: null, W: 0, H: 0, sc: 1, dpr: 1, mode: "area", area: null, boxes: [], drag: null, nid: 1, work: null, split: 0, ignored: 0,
-  items: [], identSig: null, units: new Map(), unitSig: null, cats: null, group: "root", fp: new Map(), open: new Set(), det: new Set() };
+  items: [], identSig: null, units: new Map(), unitSig: null, cats: null, fp: new Map(), open: new Set(), det: new Set() };
 const boxSig = () => JSON.stringify(S.boxes.map(b => [b.x, b.y, b.w, b.h].map(Math.round)));
-const unitSigNow = () => S.items.map(it => (it.skip || it.pick < 0 || !it.cands[it.pick]) ? "-" : it.cands[it.pick].type + ":" + it.cands[it.pick].no).join("|");
+const unitSigNow = () => S.items.map(it => (it.skip || it.pick < 0 || !it.cands[it.pick]) ? "-" : it.cands[it.pick].type + ":" + it.cands[it.pick].no + ":" + (it.color && it.cands[it.pick].type === "PART" ? it.color.id : 0)).join("|");
 
 /* ---------- navigation: steps bar, Back buttons, browser/phone back ---------- */
 const ORDER = ["s-photo", "s-review", "s-id", "s-report"], LABEL = ["Photo", "Pieces", "Identify", "Values"];
@@ -578,11 +644,11 @@ window.addEventListener("popstate", e => {
   show(id && canShow(id) ? id : "s-photo", true);
   if (cur === "s-review") fit();
 });
-$("gear").onclick = () => { if (cur === "s-set") { history.back(); return; } $("set-url").value = CFG.url; $("set-key").value = CFG.key; $("set-per").value = CFG.per; $("set-max").value = CFG.max; $("settest").textContent = ""; show("s-set"); };
+$("gear").onclick = () => { if (cur === "s-set") { history.back(); return; } $("set-url").value = CFG.url; $("set-key").value = CFG.key; $("set-max").value = CFG.max; $("settest").textContent = ""; show("s-set"); };
 $("b-close").onclick = () => history.back();
 $("b-save").onclick = async () => {
   CFG.url = $("set-url").value.trim(); CFG.key = $("set-key").value.trim();
-  CFG.per = Math.max(1, +$("set-per").value || 8); CFG.max = Math.max(5, +$("set-max").value || 40);
+  CFG.max = Math.max(1, Math.min(150, +$("set-max").value || DEF.max)); CFG.v = 2;
   localStorage.setItem("bp_settings", JSON.stringify(CFG));
   $("settest").innerHTML = '<span class="spin"></span> Testing…';
   try {
@@ -772,6 +838,7 @@ function doSplit(d) {
   S.boxes = S.boxes.filter(b => b !== best);
   for (const p of parts) S.boxes.push(fullBox(p, k));
   S.split = 0;
+  setMode("select");
 }
 $("b-find").onclick = findPieces;
 $("thr").onchange = () => { if (S.img) findPieces(); };
@@ -794,6 +861,7 @@ function updCount() {
 $("b-back1").onclick = goBack;
 
 /* ---------- step 3: identify ---------- */
+const blImgC = (type, no, cid) => "https://img.bricklink.com/ItemImage/" + (type === "MINIFIG" ? "MN" : "PN") + "/" + (cid || 0) + "/" + encodeURIComponent(no) + ".png";
 function cropBlob(b, maxDim) {
   const p = 0.06, x = Math.max(0, b.x - b.w * p), y = Math.max(0, b.y - b.h * p);
   const w = Math.min(S.W - x, b.w * (1 + 2 * p)), h = Math.min(S.H - y, b.h * (1 + 2 * p));
@@ -802,7 +870,17 @@ function cropBlob(b, maxDim) {
   c.getContext("2d").drawImage(S.img, x, y, w, h, 0, 0, c.width, c.height);
   const t = document.createElement("canvas"), tk = Math.min(1, 360 / Math.max(c.width, c.height));
   t.width = Math.round(c.width * tk); t.height = Math.round(c.height * tk); t.getContext("2d").drawImage(c, 0, 0, t.width, t.height);
-  return new Promise(res => c.toBlob(bb => res({ blob: bb, thumb: t.toDataURL("image/jpeg", 0.82) }), "image/jpeg", 0.9));
+  /* the piece's colour, read from a tiny copy of the crop */
+  let lab = null;
+  try {
+    if (S.work) {
+      const sc = document.createElement("canvas"), sk = Math.min(1, 56 / Math.max(c.width, c.height));
+      sc.width = Math.max(8, Math.round(c.width * sk)); sc.height = Math.max(8, Math.round(c.height * sk));
+      const sx = sc.getContext("2d"); sx.drawImage(c, 0, 0, sc.width, sc.height);
+      lab = photoColor(sx.getImageData(0, 0, sc.width, sc.height).data, sc.width, sc.height, S.work.bg, +$("thr").value).lab;
+    }
+  } catch (e) { log("colour read " + e.message); }
+  return new Promise(res => c.toBlob(bb => res({ blob: bb, thumb: t.toDataURL("image/jpeg", 0.82), lab }), "image/jpeg", 0.9));
 }
 $("b-ident").onclick = async () => {
   if (!CFG.key) { show("s-photo"); $("needset").classList.remove("hide"); return; }
@@ -810,7 +888,7 @@ $("b-ident").onclick = async () => {
   if (S.items.length && S.identSig === sig) { show("s-id"); renderId(); return; }
   const boxes = S.boxes.slice().sort((a, b) => (Math.round(a.y / (S.H / 12)) - Math.round(b.y / (S.H / 12))) || a.x - b.x);
   S.items = []; S.identSig = sig; S.units = new Map(); S.unitSig = null;
-  for (const b of boxes) { const c = await cropBlob(b, 640); S.items.push({ blob: c.blob, thumb: c.thumb, state: "wait", cands: [], pick: -1, skip: false, err: "" }); }
+  for (const b of boxes) { const c = await cropBlob(b, 640); S.items.push({ blob: c.blob, thumb: c.thumb, lab: c.lab, state: "wait", cands: [], pick: -1, skip: false, err: "", color: null, kc: null, colorPart: "", colorBusy: false, pickerOpen: false }); }
   show("s-id"); renderId(); runIdent();
 };
 async function runIdent() {
@@ -826,49 +904,95 @@ async function identOne(it, kind) {
     it.pick = it.cands.findIndex(c => c.type === "PART" || c.type === "MINIFIG");
     it.state = "done";
   } catch (e) { it.state = "err"; it.err = e.message; it.cands = []; it.pick = -1; }
+  await colorFor(it);
+}
+/* colours: BrickLink's list of colours, and the colours each part really comes in */
+let colorListP = null;
+function getColorList() {
+  if (!colorListP) colorListP = (async () => {
+    const c = cget("colors", 30); if (c) return c;
+    const d = await bl("colors"), m = {};
+    for (const x of d || []) m[x.color_id] = { name: x.color_name, hex: String(x.color_code || "888888").replace("#", "") };
+    cset("colors", m); return m;
+  })().catch(e => { colorListP = null; throw e; });
+  return colorListP;
+}
+const kcMem = new Map();
+function knownColors(no) {
+  if (!kcMem.has(no)) kcMem.set(no, (async () => {
+    const k = "kc:" + no, c = cget(k, 30); if (c) return c;
+    const d = await bl("items/PART/" + encodeURIComponent(no) + "/colors");
+    const out = (d || []).map(x => ({ id: +x.color_id, qty: +x.quantity || 0 }));
+    cset(k, out); return out;
+  })().catch(e => { kcMem.delete(no); throw e; }));
+  return kcMem.get(no);
+}
+async function colorFor(it) {
+  const c = it.pick >= 0 ? it.cands[it.pick] : null;
+  if (!c || c.type !== "PART") { it.color = null; it.kc = null; it.colorPart = ""; it.colorBusy = false; return; }
+  if (it.colorPart === c.no && (it.color || it.kc)) return;
+  it.colorPart = c.no; it.color = null; it.kc = null; it.colorBusy = true;
+  try {
+    const [cl, kc] = await Promise.all([getColorList(), knownColors(c.no)]);
+    if (it.colorPart !== c.no) return;
+    const cols = kc.filter(k => k.id > 0 && cl[k.id]).map(k => ({ id: k.id, name: cl[k.id].name, hex: cl[k.id].hex, qty: k.qty })).sort((a, b) => b.qty - a.qty);
+    it.kc = cols;
+    const best = cols.length ? pickColor(it.lab, cols) : null;
+    if (best) it.color = { id: best.id, name: best.name, hex: best.hex, auto: true };
+  } catch (e) { log("colors " + c.no + " " + e.message); }
+  finally { if (it.colorPart === c.no) it.colorBusy = false; }
 }
 function renderId() {
   $("idlist").innerHTML = S.items.map((it, i) => {
-    const busy = it.state === "wait" || it.state === "busy", c = it.pick >= 0 ? it.cands[it.pick] : null;
+    const busy = it.state === "wait" || it.state === "busy", c = it.pick >= 0 ? it.cands[it.pick] : null, cid = it.color ? it.color.id : 0;
     let right;
     if (busy) right = '<div class="ph"><span class="spin"></span></div><figcaption>Working…</figcaption>';
     else if (c) {
       const p = c.score != null ? Math.round(c.score * 100) : null;
-      right = '<div class="ph">' + pic(blImg(c.type, c.no), c.img) + (p != null ? '<span class="pct ' + (c.score >= 0.8 ? "" : c.score >= 0.5 ? "mid" : "low") + '">' + p + "%</span>" : "") + '</div><figcaption title="' + esc(c.no) + '">' + T(c.name) + "</figcaption>";
+      right = '<div class="ph">' + pic(blImgC(c.type, c.no, cid), cid ? [blImg(c.type, c.no), c.img] : [c.img]) + (p != null ? '<span class="pct ' + (c.score >= 0.8 ? "" : c.score >= 0.5 ? "mid" : "low") + '">' + p + "%</span>" : "") + '</div><figcaption title="' + esc(c.no) + '">' + T(c.name) + "</figcaption>";
     } else right = '<div class="ph">' + (it.state === "err" ? "Error" : "No match") + '</div><figcaption class="' + (it.state === "err" ? "err" : "warn") + '">' + (it.state === "err" ? "Couldn't identify" : "No usable match") + "</figcaption>";
     let alts = "";
     if (!busy && it.cands.length > 1) alts = '<div class="alts">' + it.cands.map((a, j) => {
       const ok = a.type === "PART" || a.type === "MINIFIG";
-      return '<button class="alt' + (j === it.pick ? " on" : "") + (ok ? "" : " dim") + '" data-act="pick" data-i="' + i + '" data-j="' + j + '" title="' + esc(a.no + " " + dec(a.name)) + '"' + (ok ? "" : " disabled") + ">" + pic(blImg(a.type, a.no), a.img) + (a.score != null ? "<span>" + Math.round(a.score * 100) + "%</span>" : "") + "</button>";
+      return '<button class="alt' + (j === it.pick ? " on" : "") + (ok ? "" : " dim") + '" data-act="pick" data-i="' + i + '" data-j="' + j + '" title="' + esc(a.no + " " + dec(a.name)) + '"' + (ok ? "" : " disabled") + ">" + pic(blImg(a.type, a.no), [a.img]) + (a.score != null ? "<span>" + Math.round(a.score * 100) + "%</span>" : "") + "</button>";
     }).join("") + "</div>";
+    let col = "";
+    if (!busy && c && c.type === "PART") {
+      if (it.colorBusy) col = '<div class="colrow mu"><span class="spin"></span> Checking colors…</div>';
+      else if (it.color) {
+        col = '<div class="colrow"><button class="btn sm colbtn" data-act="color" data-i="' + i + '"><span class="sw" style="background:#' + esc(it.color.hex) + '"></span>' + T(it.color.name) + ' ▾</button><span class="mu">' + (it.color.auto ? "guessed from your photo" : "set by you") + "</span></div>";
+        if (it.pickerOpen && it.kc) col += '<div class="cpick">' + it.kc.map(k => '<button class="cc' + (k.id === it.color.id ? " on" : "") + '" data-act="setcolor" data-i="' + i + '" data-c="' + k.id + '" title="' + T(k.name) + '"><div class="ph">' + pic(blImgC("PART", c.no, k.id), [blImg("PART", c.no)]) + "</div><span>" + T(k.name) + "</span></button>").join("") + "</div>";
+      }
+    }
     return '<div class="card' + (it.skip ? " skip" : "") + '"><div class="pair"><figure><div class="ph"><img src="' + it.thumb + '" alt=""></div><figcaption>Your photo</figcaption></figure><figure>' + right + "</figure></div>" +
-      (it.state === "err" ? '<div class="err note">' + esc(it.err) + "</div>" : "") + alts +
+      (it.state === "err" ? '<div class="err note">' + esc(it.err) + "</div>" : "") + col + alts +
       '<div class="row acts"><button class="btn sm" data-act="retry" data-i="' + i + '" data-k="parts"' + (busy ? " disabled" : "") + '>Retry as part</button><button class="btn sm" data-act="retry" data-i="' + i + '" data-k="figs"' + (busy ? " disabled" : "") + '>Retry as minifig</button><button class="btn sm" data-act="skip" data-i="' + i + '">' + (it.skip ? "Include" : "Skip") + "</button></div></div>";
   }).join("");
-  const n = S.items.filter(i => i.pick >= 0 && !i.skip).length;
-  $("b-values").disabled = !n;
+  const n = S.items.filter(i => i.pick >= 0 && !i.skip).length, settled = S.items.every(it => it.state !== "wait" && it.state !== "busy" && !it.colorBusy);
+  $("b-values").disabled = !n || !settled;
   $("b-values").textContent = n ? "Get values (" + n + ")" : "Get values";
   paintHeader();
 }
 $("idlist").addEventListener("click", async e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const i = +b.dataset.i, it = S.items[i], a = b.dataset.act;
-  if (a === "pick") { it.pick = +b.dataset.j; renderId(); }
+  if (a === "pick") { it.pick = +b.dataset.j; it.pickerOpen = false; const p = colorFor(it); renderId(); await p; renderId(); }
   else if (a === "skip") { it.skip = !it.skip; renderId(); }
   else if (a === "retry") { it.state = "busy"; renderId(); await identOne(it, b.dataset.k); renderId(); }
+  else if (a === "color") { it.pickerOpen = !it.pickerOpen; renderId(); }
+  else if (a === "setcolor") { const k = (it.kc || []).find(x => x.id === +b.dataset.c); if (k) it.color = { id: k.id, name: k.name, hex: k.hex, auto: false }; it.pickerOpen = false; renderId(); }
 });
 $("b-back2").onclick = goBack;
 
 /* ---------- step 4: values ---------- */
-const bnum = (type, no) => type + ":" + no;
 $("b-values").onclick = async () => {
   const sig = unitSigNow();
   if (S.units.size && S.unitSig === sig) { show("s-report"); renderReport(); return; }
   S.units = new Map(); S.unitSig = sig;
   for (const it of S.items) {
     if (it.pick < 0 || it.skip) continue;
-    const c = it.cands[it.pick], k = bnum(c.type, c.no);
-    if (!S.units.has(k)) S.units.set(k, { k, type: c.type, no: c.no, name: c.name, img: c.img, qty: 0, price: null, fig: null, rows: null, cat: null, st: "wait", err: "" });
+    const c = it.cands[it.pick], col = c.type === "PART" ? it.color : null, cid = col ? col.id : 0, k = c.type + ":" + c.no + ":" + cid;
+    if (!S.units.has(k)) S.units.set(k, { k, type: c.type, no: c.no, name: c.name, img: c.img, cid, color: col, cp: !!col && !!it.kc && it.kc.length > 1, qty: 0, price: null, fig: null, rows: null, cat: null, st: "wait", err: "", pricing: false, checking: false, done: 0, todo: 0 });
     S.units.get(k).qty++;
   }
   show("s-report"); renderReport();
@@ -879,38 +1003,46 @@ $("b-values").onclick = async () => {
 };
 async function runUnit(u) {
   u.st = "busy"; sched();
+  const pc = u.cp ? u.cid : 0;
   try {
-    u.price = await price(u.type, u.no); sched();
-    if (u.type === "PART") { u.fig = await figsFor(u.no); await figPrices(u); }
+    u.price = await price(u.type, u.no, pc); sched();
+    if (u.type === "PART") { u.fig = await figsFor(u.no, pc); await figPrices(u); }
     else { try { const info = await itemInfo("MINIFIG", u.no); u.name = info.name || u.name; u.cat = info.cat; } catch (e) { log("info " + e.message); } }
     u.st = "done";
   } catch (e) { u.st = "err"; u.err = /404|not exist|not found/i.test(e.message) ? "Not found in BrickLink (check the ID)" : e.message; }
-  sched();
+  u.pricing = false; sched();
 }
+const priceFig = async no => { try { S.fp.set(no, await price("MINIFIG", no)); } catch (e) { log("fig price " + no + " " + e.message); S.fp.set(no, { avg: 0, sold: 0, failed: true }); } sched(); };
 async function figPrices(u) {
-  u.rows = pickSamples(groupThemes(u.fig.figs, S.cats || {}, S.group), CFG.per, CFG.max);
+  u.pricing = true;
+  u.rows = pickSamples(groupThemes(u.fig.figs, S.cats || {}, "root"), CFG.max);
   const need = [];
   for (const r of u.rows) for (const f of r.sample) if (!S.fp.has(f.no)) need.push(f.no);
   sched();
-  await pool([...new Set(need)], 4, async no => { try { S.fp.set(no, await price("MINIFIG", no)); } catch (e) { log("fig price " + no + " " + e.message); S.fp.set(no, { avg: 0, sold: 0, failed: true }); } sched(); });
+  await pool([...new Set(need)], 4, priceFig);
+  u.pricing = false; sched();
 }
-/* opening a theme prices every minifig in it (up to CAP), so each tile has a value */
+/* the rest of a part's minifigs, only when asked */
+async function checkAll(u) {
+  if (u.checking || !u.fig) return;
+  const todo = u.fig.figs.filter(f => !S.fp.has(f.no)).map(f => f.no);
+  u.checking = true; u.done = 0; u.todo = todo.length; sched();
+  await pool(todo, 4, async no => { await priceFig(no); u.done++; });
+  u.checking = false;
+  for (const r of u.rows || []) r.sample = r.figs.filter(f => S.fp.has(f.no));
+  sched();
+}
+/* tapping a theme prices every minifig in it (up to CAP) so each tile has a value */
 const CAP = 60;
 async function loadTheme(r) {
-  const todo = r.figs.filter(f => !S.fp.has(f.no)).slice(0, CAP);
+  const todo = r.figs.filter(f => !S.fp.has(f.no)).slice(0, CAP).map(f => f.no);
   if (!todo.length) { r.sample = r.figs.filter(f => S.fp.has(f.no)); sched(); return; }
   r.loading = true; sched();
-  await pool(todo, 4, async f => { try { S.fp.set(f.no, await price("MINIFIG", f.no)); } catch (e) { log("fig price " + f.no + " " + e.message); S.fp.set(f.no, { avg: 0, sold: 0, failed: true }); } sched(); });
+  await pool(todo, 4, priceFig);
   r.loading = false; r.sample = r.figs.filter(f => S.fp.has(f.no)); sched();
 }
 let pend = 0;
 function sched() { if (pend) return; pend = setTimeout(() => { pend = 0; renderReport(); }, 150); }
-function setGroup(g) {
-  S.group = g; $("g-root").classList.toggle("on", g === "root"); $("g-leaf").classList.toggle("on", g === "leaf");
-  pool([...S.units.values()].filter(u => u.fig), 3, async u => { await figPrices(u); }).then(renderReport);
-  renderReport();
-}
-$("g-root").onclick = () => setGroup("root"); $("g-leaf").onclick = () => setGroup("leaf");
 const priceOf = no => S.fp.get(no);
 function tilesHtml(r) {
   const list = r.figs.slice();
@@ -920,36 +1052,56 @@ function tilesHtml(r) {
     return '<div class="tile"><div class="ph"><img src="' + esc(blImg("MINIFIG", f.no)) + '" referrerpolicy="no-referrer" loading="lazy" alt=""></div><div class="tn">' + T(f.name) + '</div><div class="tv' + (q && q.avg > 0 ? "" : " mu") + '">' + v + "</div></div>";
   }).join("") + "</div>" + (!r.loading && r.sample.length < r.count ? '<div class="mu" style="margin-bottom:8px">Priced ' + r.sample.length + " of " + r.count + " minifigs in this theme.</div>" : "");
 }
+function valHtml(u) {
+  const p = u.price;
+  if (u.st === "err") return '<div class="err">' + esc(u.err) + "</div>";
+  if (!p) return '<span class="spin"></span>';
+  return p.sold ? '<div class="val">' + usd(p.avg) + "</div>" : '<div class="warn">No sales in the last 6 months</div>';
+}
+function detHtml(u) {
+  const p = u.price;
+  return '<div class="det"><div><b>' + T(u.name) + '</b></div><div class="mu">' + (u.type === "PART" ? "Part " : "Minifig ") + esc(u.no) + (u.color ? " · " + T(u.color.name) : "") + (u.qty > 1 ? " · " + u.qty + " in your photo (" + usd((p && p.avg || 0) * u.qty) + " together)" : "") + "</div>" +
+    (p && p.sold ? '<div class="mu">Weighted by quantity ' + usd(p.qavg) + " · " + p.sold + " sold in " + p.lots + " lot" + (p.lots === 1 ? "" : "s") + "</div>" : "") +
+    '<div style="margin-top:6px"><a href="' + esc(blPage(u.type, u.no)) + '" target="_blank" rel="noopener">Open on BrickLink</a></div></div>';
+}
+const qtyBadge = u => u.qty > 1 ? '<span class="qty">×' + u.qty + "</span>" : "";
+/* a full minifigure: a small uniform tile */
+function miniHtml(u) {
+  let th = "";
+  if (u.cat) { const root = themeName(S.cats || {}, u.cat, "root"), leaf = themeName(S.cats || {}, u.cat, "leaf"); th = root === leaf ? root : root + " · " + leaf; }
+  return '<div class="card ucard mcard" data-u="' + esc(u.k) + '"><div class="ph">' + pic(blImg("MINIFIG", u.no), [u.img]) + qtyBadge(u) + '</div><div class="mv">' + valHtml(u) + "</div>" +
+    (th ? '<div class="mth" title="' + T(th) + '">' + T(th) + "</div>" : "") + (S.det.has(u.k) ? detHtml(u) : "") + "</div>";
+}
+/* a loose part: photo, value, the "$10" lines, then themes */
 function unitHtml(u) {
-  const p = u.price, det = S.det.has(u.k);
-  let h = '<div class="card ucard" data-u="' + esc(u.k) + '"><div class="uh"><div class="ph">' + pic(blImg(u.type, u.no), u.img) + (u.qty > 1 ? '<span class="qty">×' + u.qty + "</span>" : "") + '</div><div class="uv">';
-  if (u.st === "err") h += '<div class="err">' + esc(u.err) + "</div>";
-  else if (!p) h += '<span class="spin"></span>';
-  else h += p.sold ? '<div class="val">' + usd(p.avg) + "</div>" : '<div class="warn">No sales in the last 6 months</div>';
-  h += '</div><span class="more">' + (det ? "Hide ▴" : "Details ▾") + "</span></div>";
-  if (det) {
-    h += '<div class="det"><div><b>' + T(u.name) + '</b></div><div class="mu">' + (u.type === "PART" ? "Part " : "Minifig ") + esc(u.no) + (u.qty > 1 ? " · " + u.qty + " in your photo (" + usd((p && p.avg || 0) * u.qty) + " together)" : "") + "</div>" +
-      (p && p.sold ? '<div class="mu">Weighted by quantity ' + usd(p.qavg) + " · " + p.sold + " sold in " + p.lots + " lot" + (p.lots === 1 ? "" : "s") + "</div>" : "") +
-      '<div style="margin-top:6px"><a href="' + esc(blPage(u.type, u.no)) + '" target="_blank" rel="noopener">Open on BrickLink</a></div></div>';
-  }
+  const det = S.det.has(u.k);
+  let h = '<div class="card ucard" data-u="' + esc(u.k) + '"><div class="uh"><div class="ph">' + pic(blImgC("PART", u.no, u.cid), u.cid ? [blImg("PART", u.no), u.img] : [u.img]) + qtyBadge(u) + '</div><div class="uv">' + valHtml(u) +
+    (u.color ? '<div class="mu ucol"><span class="sw" style="background:#' + esc(u.color.hex) + '"></span>' + T(u.color.name) + "</div>" : "") + '</div><span class="more">' + (det ? "Hide ▴" : "Details ▾") + "</span></div>";
+  if (det) h += detHtml(u);
   if (u.type === "PART" && u.fig) {
     const nf = u.fig.figs.length;
     h += '<div class="mu" style="margin-top:8px">In <b>' + nf + "</b> minifig" + (nf === 1 ? "" : "s") + (u.fig.sets ? " and " + u.fig.sets + " set" + (u.fig.sets === 1 ? "" : "s") : "") + "</div>";
+    const fl = tenFlags(u.fig.figs, priceOf, u.pricing || u.checking);
+    const cell = v => fl.busy ? '<span class="spin"></span>' : v === "Yes" ? '<b class="ok">Yes</b>' : v === "No" ? "<b>No</b>" : '<span class="mu">—</span>';
+    h += '<div class="flags"><div><span>Appears in a minifigure worth $10 or more</span>' + cell(fl.over) + "</div><div><span>Appears in a minifigure worth less than $10</span>" + cell(fl.under) + "</div>";
+    if (!fl.complete) {
+      if (u.checking) h += '<div class="mu fnote"><span class="spin"></span> Checking ' + u.done + " of " + u.todo + "…</div>";
+      else if (!u.pricing) h += '<div class="mu fnote">Checked ' + fl.checked + " of " + fl.total + ' minifigs. <button class="btn sm" data-act="checkall" data-u="' + esc(u.k) + '">Check remaining ' + (fl.total - fl.checked) + "</button></div>";
+    }
+    h += "</div>";
     if (nf) {
       h += '<div class="themes"><div class="hd"><span class="car"></span><span class="n">Theme</span><span class="c">Figs</span><span class="a">Avg value</span></div>';
       let sampled = false;
       (u.rows || []).forEach((r, ri) => {
-        const t = themeAvg(r, priceOf), key = u.k + "|" + S.group + "|" + r.name, open = S.open.has(key);
+        const t = themeAvg(r, priceOf), key = u.k + "|" + r.name, open = S.open.has(key);
         if (r.sample.length < r.count) sampled = true;
-        const cell = t.avg != null ? (r.sample.length < r.count ? "~" : "") + usd(t.avg) : !r.sample.length ? "—" : r.sample.some(f => !priceOf(f.no)) ? '<span class="spin"></span>' : "no sales";
-        h += '<div class="trow' + (open ? " open" : "") + '" data-u="' + esc(u.k) + '" data-r="' + ri + '"><span class="car">▶</span><span class="n">' + T(r.name) + '</span><span class="c">' + r.count + '</span><span class="a">' + cell + "</span></div>";
+        const cell2 = t.avg != null ? (r.sample.length < r.count ? "~" : "") + usd(t.avg) : !r.sample.length ? "—" : r.sample.some(f => !priceOf(f.no)) ? '<span class="spin"></span>' : "no sales";
+        h += '<div class="trow' + (open ? " open" : "") + '" data-u="' + esc(u.k) + '" data-r="' + ri + '"><span class="car">▶</span><span class="n">' + T(r.name) + '</span><span class="c">' + r.count + '</span><span class="a">' + cell2 + "</span></div>";
         if (open) h += tilesHtml(r);
       });
-      if (sampled) h += '<div class="mu" style="margin-top:6px">~ = average of a sample (up to ' + CFG.per + " per theme, " + CFG.max + " per part). — = not priced yet. Tap a theme to see and price all its minifigs.</div>";
+      if (sampled) h += '<div class="mu" style="margin-top:6px">~ = average of the minifigs priced so far. — = not priced yet. Tap a theme to price all of it.</div>';
       h += "</div>";
     }
-  } else if (u.type === "MINIFIG" && u.cat) {
-    h += '<div class="mu" style="margin-top:8px">Theme: ' + T(themeName(S.cats || {}, u.cat, S.group)) + "</div>";
   }
   return h + "</div>";
 }
@@ -958,22 +1110,26 @@ function renderReport() {
   let total = 0, pieces = 0, unpriced = 0, busy = 0;
   for (const u of us) { pieces += u.qty; if (u.price && u.price.avg > 0) total += u.price.avg * u.qty; else if (u.st !== "wait" && u.st !== "busy") unpriced++; if (u.st === "wait" || u.st === "busy") busy++; }
   $("sum").innerHTML = '<div class="mu">Total value · BrickLink used, 6-month sold average</div><div class="val">' + usd(total) + "</div>" +
-    '<div class="mu">' + us.length + " different part" + (us.length === 1 ? "" : "s") + " · " + pieces + " piece" + (pieces === 1 ? "" : "s") + (unpriced ? " · " + unpriced + " with no recent sales" : "") + (busy ? ' · <span class="spin"></span> working on ' + busy : "") + " · " + blCalls + " BrickLink calls so far</div>";
+    '<div class="mu">' + us.length + " different item" + (us.length === 1 ? "" : "s") + " · " + pieces + " piece" + (pieces === 1 ? "" : "s") + (unpriced ? " · " + unpriced + " with no recent sales" : "") + (busy ? ' · <span class="spin"></span> working on ' + busy : "") + " · " + blCalls + " BrickLink calls so far</div>";
   us.sort((a, b) => ((b.price ? b.price.avg : -1) - (a.price ? a.price.avg : -1)));
-  $("rep").innerHTML = us.map(unitHtml).join("");
+  const ms = us.filter(u => u.type === "MINIFIG"), ps = us.filter(u => u.type === "PART");
+  $("sec-m").classList.toggle("hide", !ms.length); $("cnt-m").textContent = ms.length; $("rep-m").innerHTML = ms.map(miniHtml).join("");
+  $("sec-p").classList.toggle("hide", !ps.length); $("cnt-p").textContent = ps.length; $("rep-p").innerHTML = ps.map(unitHtml).join("");
   paintHeader();
 }
-/* one click handler: theme row opens its tiles; anywhere else on the card opens the details */
-$("rep").addEventListener("click", e => {
+/* one click handler: Check remaining; a theme row opens its tiles; anywhere else on the card opens the details */
+$("reps").addEventListener("click", e => {
+  const ca = e.target.closest('[data-act="checkall"]');
+  if (ca) { const u = S.units.get(ca.dataset.u); if (u) { checkAll(u); renderReport(); } return; }
   if (e.target.closest("a")) return;
   const tr = e.target.closest(".trow");
   if (tr) {
     const u = S.units.get(tr.dataset.u), r = u && u.rows && u.rows[+tr.dataset.r]; if (!r) return;
-    const key = u.k + "|" + S.group + "|" + r.name;
+    const key = u.k + "|" + r.name;
     if (S.open.has(key)) S.open.delete(key); else { S.open.add(key); loadTheme(r); }
     renderReport(); return;
   }
-  if (e.target.closest(".themes") || e.target.closest(".det")) return;
+  if (e.target.closest(".themes") || e.target.closest(".det") || e.target.closest(".flags")) return;
   const card = e.target.closest(".ucard"); if (!card) return;
   const k = card.dataset.u; if (S.det.has(k)) S.det.delete(k); else S.det.add(k);
   renderReport();
@@ -981,7 +1137,8 @@ $("rep").addEventListener("click", e => {
 $("b-copy").onclick = async () => {
   const L = [];
   for (const u of S.units.values()) {
-    L.push((u.type === "PART" ? "Part " : "Minifig ") + u.no + " " + dec(u.name) + " x" + u.qty + ": " + (u.price && u.price.sold ? usd(u.price.avg) : "no recent sales"));
+    L.push((u.type === "PART" ? "Part " : "Minifig ") + u.no + (u.color ? " (" + dec(u.color.name) + ")" : "") + " " + dec(u.name) + " x" + u.qty + ": " + (u.price && u.price.sold ? usd(u.price.avg) : "no recent sales"));
+    if (u.fig) { const fl = tenFlags(u.fig.figs, priceOf, false); L.push("   $10 or more: " + fl.over + " · under $10: " + fl.under + (fl.complete ? "" : " (checked " + fl.checked + " of " + fl.total + ")")); }
     if (u.rows) for (const r of u.rows) { const t = themeAvg(r, priceOf); L.push("   " + dec(r.name) + ": " + r.count + " figs" + (t.avg != null ? ", avg " + usd(t.avg) : "")); }
   }
   try { await navigator.clipboard.writeText(L.join("\n")); $("b-copy").textContent = "Copied"; } catch (e) { $("b-copy").textContent = "Copy failed"; }
