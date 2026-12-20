@@ -12,10 +12,24 @@
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
-header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:var(--bg);border-bottom:1px solid var(--bd)}
-header h1{font-size:18px;margin:0}
-#crumb{flex:1;color:var(--mu);font-size:13px}
-main{max-width:760px;margin:0 auto;padding:14px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--bd);padding:calc(8px + env(safe-area-inset-top)) 14px 10px}
+.top{display:flex;align-items:center;gap:4px;max-width:1200px;margin:0 auto}
+.top h1{font-size:18px;margin:0 0 0 2px;flex:1}
+#back{font-size:32px;line-height:.8;padding:0 10px 5px 2px}
+.steps{display:flex;list-style:none;margin:8px auto 0;padding:0;max-width:520px}
+.steps li{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;position:relative;font-size:12px;color:var(--mu)}
+.steps li::before{content:"";position:absolute;top:11px;left:-50%;width:100%;height:2px;background:var(--bd)}
+.steps li:first-child::before{display:none}
+.steps li i{position:relative;z-index:1;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:2px solid var(--bd);background:var(--bg);font-style:normal;font-weight:700;font-size:12px}
+.steps li.done::before,.steps li.now::before{background:var(--ok)}
+.steps li.done i{background:var(--ok);border-color:var(--ok);color:#06210f}
+.steps li.now i{background:var(--ac);border-color:var(--ac);color:#0a1020}
+.steps li.now{color:var(--tx);font-weight:600}
+.steps li.can{cursor:pointer}
+.steps li.can i{border-color:var(--mu)}
+main{max-width:1200px;margin:0 auto;padding:14px}
+#s-photo,#s-review{max-width:900px;margin:0 auto}
+#s-set{max-width:640px;margin:0 auto}
 .hide{display:none!important}
 .btn{appearance:none;border:1px solid var(--bd);background:var(--p2);color:var(--tx);border-radius:10px;padding:10px 14px;font:inherit;font-weight:600}
 .btn.pri{background:var(--ac);border-color:var(--ac);color:#0a1020}
@@ -27,57 +41,95 @@ main{max-width:760px;margin:0 auto;padding:14px}
 .card{background:var(--p);border:1px solid var(--bd);border-radius:14px;padding:12px;margin:10px 0}
 .card.skip{opacity:.45}
 .mu{color:var(--mu);font-size:13px}
+.note{font-size:12px;margin-top:8px}
 .big{font-size:22px;font-weight:700}
 .warn{color:var(--wr)}.err{color:var(--er)}.ok{color:var(--ok)}
 canvas{display:block;width:100%;border-radius:12px;background:#000;touch-action:none}
 input[type=text],input[type=password],input[type=number]{width:100%;background:var(--p2);border:1px solid var(--bd);border-radius:10px;color:var(--tx);padding:10px;font:inherit}
 label{display:block;margin:12px 0 4px;color:var(--mu);font-size:13px}
-.thumb{width:78px;height:78px;object-fit:contain;background:#fff;border-radius:10px;flex:none}
-.cands{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
-.cand{display:flex;flex-direction:column;align-items:center;width:92px;background:var(--p2);border:1px solid var(--bd);border-radius:10px;color:var(--tx);padding:6px;font-size:11px;text-align:center}
-.cand img{width:60px;height:60px;object-fit:contain;background:#fff;border-radius:6px}
-.cand.on{outline:2px solid var(--ac)}
-.cand.dim{opacity:.4}
-.cand b{font-size:12px;margin-top:3px;word-break:break-all}
-.cand span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.th{display:flex;align-items:center;gap:6px;padding:7px 0;border-top:1px solid var(--bd)}
-details.t>summary{list-style:none;display:flex;gap:8px;padding:8px 0;border-top:1px solid var(--bd)}
-details.t>summary::-webkit-details-marker{display:none}
-details.t>summary .n{flex:1}
-details.t>summary .c{width:46px;text-align:right}
-details.t>summary .a{width:78px;text-align:right;font-weight:700}
-.figs{padding:0 0 8px 12px;font-size:13px;color:var(--mu)}
-.figs div{display:flex;gap:8px;padding:2px 0}
-.figs .f{flex:1}
-.hd{display:flex;gap:8px;color:var(--mu);font-size:12px;padding-top:6px}
-.hd .n{flex:1}.hd .c{width:46px;text-align:right}.hd .a{width:78px;text-align:right}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--bd);border-top-color:var(--ac);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px}
 @keyframes sp{to{transform:rotate(360deg)}}
-.val{font-size:26px;font-weight:800}
+.val{font-size:28px;font-weight:800;line-height:1.1}
 .sbar{display:flex;gap:8px;align-items:center;position:sticky;bottom:0;z-index:4;background:var(--bg);padding:10px 0 calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--bd);margin-top:10px}
 .sbar .mu{flex:1;text-align:center;line-height:1.2}
 .sbar .pri{margin-left:auto}
+#camwrap{position:fixed;inset:0;background:#000;z-index:50;display:flex;flex-direction:column}
+#cam-v{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
+.camtop{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top)) 14px 0}
+.cambot{position:absolute;bottom:0;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 20px calc(20px + env(safe-area-inset-bottom))}
+#cam-msg{background:rgba(0,0,0,.55);padding:4px 10px;border-radius:8px;text-align:center;color:#fff}
+#cam-shot{width:74px;height:74px;border-radius:50%;background:#fff;border:5px solid #ffffff88;background-clip:padding-box}
+#cam-t.on{background:#ffd33d;color:#000;border-color:#ffd33d}
 .bar{height:6px;background:var(--p2);border-radius:4px;overflow:hidden;margin:8px 0}
 .bar i{display:block;height:100%;background:var(--ac);width:0}
+/* pictures */
+.ph{position:relative;aspect-ratio:1/1;background:#eceef2;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#555}
+.ph img{width:100%;height:100%;object-fit:contain;display:block}
+/* identify */
+#idlist,#rep{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:12px;align-items:start}
+#idlist .card,#rep .card{margin:0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pair figure{margin:0;min-width:0}
+.pair figcaption{font-size:12px;color:var(--mu);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pct{position:absolute;right:6px;top:6px;padding:2px 8px;border-radius:999px;font-size:13px;font-weight:700;color:#06210f;background:var(--ok)}
+.pct.mid{background:var(--wr)}.pct.low{background:var(--er);color:#fff}
+.alts{display:flex;gap:6px;margin-top:8px;overflow-x:auto;padding-bottom:2px}
+.alt{flex:none;width:58px;padding:0;border:2px solid transparent;border-radius:8px;background:#eceef2;position:relative;aspect-ratio:1/1;overflow:hidden}
+.alt.on{border-color:var(--ac)}
+.alt.dim{opacity:.35}
+.alt img{width:100%;height:100%;object-fit:contain;display:block}
+.alt span{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.65);color:#fff;font-size:10px;line-height:1.5;text-align:center}
+.acts{margin-top:8px;gap:6px}
+/* values */
+.ucard{cursor:pointer}
+.uh{display:flex;gap:12px;align-items:center}
+.uh .ph{width:104px;flex:none}
+.uh .uv{flex:1;min-width:0}
+.more{align-self:flex-start;font-size:12px;color:var(--mu);white-space:nowrap}
+.qty{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.78);color:#fff;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px}
+.det{margin-top:10px;padding:10px;background:var(--p2);border-radius:10px;font-size:13px;cursor:default}
+.det a{color:var(--ac)}
+.themes{cursor:default;margin-top:2px}
+.hd{display:flex;gap:8px;color:var(--mu);font-size:12px;padding-top:6px}
+.hd .car,.trow .car{width:10px;flex:none}
+.hd .n,.trow .n{flex:1;min-width:0}
+.hd .c,.trow .c{width:46px;text-align:right}
+.hd .a,.trow .a{width:78px;text-align:right}
+.trow{display:flex;gap:8px;align-items:center;padding:9px 0;border-top:1px solid var(--bd);cursor:pointer}
+.trow .a{font-weight:700}
+.trow .car{color:var(--mu);font-size:10px;transition:transform .15s}
+.trow.open .car{transform:rotate(90deg)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(94px,1fr));gap:8px;padding:2px 0 10px}
+.tile{background:var(--p2);border-radius:10px;padding:6px;text-align:center;min-width:0}
+.tile .ph{border-radius:8px}
+.tn{font-size:11px;line-height:1.25;margin-top:5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--mu);min-height:2.5em}
+.tv{font-weight:700;font-size:14px;margin-top:2px}
+.tv.mu{font-weight:400;font-size:12px}
 </style>
 </head>
 <body>
 <header>
-  <h1>BrickSnap</h1><div id="crumb"></div>
-  <button class="icon" id="gear" title="Settings">⚙︎</button>
+  <div class="top">
+    <button class="icon hide" id="back" aria-label="Back">‹</button>
+    <h1 id="ttl">BrickSnap</h1>
+    <button class="icon" id="gear" title="Settings" aria-label="Settings">⚙︎</button>
+  </div>
+  <ol class="steps" id="steps"></ol>
 </header>
 <main>
 
 <section id="s-photo">
   <div class="card">
     <div class="big">Photo of loose parts</div>
-    <p class="mu">Lay the pieces out on a plain, light background with a little space between them. Anything touching will need a manual fix on the next screen.</p>
+    <p class="mu">Lay the pieces out on a plain, light background with a little space between them. Anything touching can be split apart on the next screen.</p>
     <div class="row">
       <button class="btn pri" id="b-cam">Take photo</button>
+      <button class="btn" id="b-live">Camera with light</button>
       <button class="btn" id="b-lib">Choose photo</button>
     </div>
     <input type="file" id="f-cam" accept="image/*" capture="environment" class="hide">
     <input type="file" id="f-lib" accept="image/*" class="hide">
+    <p class="mu" style="margin-bottom:0"><b>Take photo</b> uses your phone's own camera app (full resolution). <b>Camera with light</b> opens a camera inside BrickSnap with a flashlight button (lower resolution).</p>
   </div>
   <div id="needset" class="card warn hide">Open ⚙︎ and enter your relay URL and app key first.</div>
 </section>
@@ -86,10 +138,12 @@ details.t>summary .a{width:78px;text-align:right;font-weight:700}
   <div class="card">
     <div id="hint" class="mu"></div>
     <canvas id="cv"></canvas>
+    <div id="notes" class="mu warn note"></div>
     <div class="row" style="margin-top:10px">
       <button class="btn sm" id="m-area">Set tray area</button>
       <button class="btn sm" id="m-select">Select</button>
       <button class="btn sm" id="m-draw">Draw box</button>
+      <button class="btn sm" id="m-split">Split</button>
       <button class="btn sm" id="b-del">Delete</button>
       <button class="btn sm" id="b-merge">Merge</button>
     </div>
@@ -97,7 +151,7 @@ details.t>summary .a{width:78px;text-align:right;font-weight:700}
     <input type="range" id="thr" min="15" max="90" value="38" style="width:100%">
   </div>
   <div class="sbar">
-    <button class="btn" id="b-back1">Back</button>
+    <button class="btn" id="b-back1">‹ Back</button>
     <button class="btn" id="b-find">Find again</button>
     <span id="count" class="mu"></span>
     <button class="btn pri" id="b-ident" disabled>Identify</button>
@@ -105,24 +159,30 @@ details.t>summary .a{width:78px;text-align:right;font-weight:700}
 </section>
 
 <section id="s-id" class="hide">
-  <div class="card"><div id="idprog" class="mu"></div><div class="bar"><i id="idbar"></i></div></div>
+  <div class="card" style="margin-top:0">
+    <div id="idprog" class="mu"></div><div class="bar"><i id="idbar"></i></div>
+    <div class="mu note"><b>The percent</b> on each match is how sure Brickognize is that it is the same item. Even 80–90% can be the wrong print or variant, so compare your photo with the match. Tap a small picture to swap in a different match.</div>
+  </div>
   <div id="idlist"></div>
   <div class="sbar">
-    <button class="btn" id="b-back2">Back</button>
+    <button class="btn" id="b-back2">‹ Back</button>
     <button class="btn pri" id="b-values" disabled>Get values</button>
   </div>
 </section>
 
 <section id="s-report" class="hide">
-  <div class="card" id="sum"></div>
-  <div class="row" style="margin-bottom:6px">
+  <div class="card" id="sum" style="margin-top:0"></div>
+  <div class="row" style="margin-bottom:10px">
     <span class="mu">Group by</span>
     <button class="btn sm on" id="g-root">Theme</button>
     <button class="btn sm" id="g-leaf">Sub-theme</button>
     <button class="btn sm" id="b-copy">Copy report</button>
   </div>
   <div id="rep"></div>
-  <div class="row"><button class="btn" id="b-new">New photo</button></div>
+  <div class="sbar">
+    <button class="btn" id="b-back3">‹ Back</button>
+    <button class="btn pri" id="b-new">New photo</button>
+  </div>
 </section>
 
 <section id="s-set" class="hide">
@@ -149,36 +209,60 @@ details.t>summary .a{width:78px;text-align:right;font-weight:700}
 
 </main>
 
+<div id="camwrap" class="hide">
+  <video id="cam-v" playsinline muted autoplay></video>
+  <div class="camtop"><button class="btn" id="cam-x">✕ Close</button><button class="btn" id="cam-t">🔦 Light</button></div>
+  <div class="cambot"><div id="cam-msg"></div><button id="cam-shot" aria-label="Take photo"></button></div>
+</div>
+
 <script>
 /* CORE-START (pure functions, tested outside the browser) */
-function detectBoxes(d, w, h, area, thr, minFrac) {
+function dec(s) {
+  const one = t => t
+    .replace(/&#(\d+);?/g, (m, n) => String.fromCharCode(+n))
+    .replace(/&#x([0-9a-f]+);?/gi, (m, n) => String.fromCharCode(parseInt(n, 16)))
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  let t = String(s == null ? "" : s);
+  for (let i = 0; i < 2 && /&(#\d+|#x[0-9a-f]+|quot|apos|lt|gt|amp);/i.test(t); i++) t = one(t);
+  return t;
+}
+function bgOf(d, w, area) {
+  // background = the most common colour in the area (smoothed per-channel peak), so a keyboard or floor in the photo doesn't skew it
+  const hist = [new Uint32Array(256), new Uint32Array(256), new Uint32Array(256)];
+  for (let y = Math.floor(area.y); y < area.y + area.h; y += 2) for (let x = Math.floor(area.x); x < area.x + area.w; x += 2) {
+    const i = (y * w + x) * 4; hist[0][d[i]]++; hist[1][d[i + 1]]++; hist[2][d[i + 2]]++;
+  }
+  return hist.map(hh => {
+    let best = 128, bv = -1;
+    for (let v = 0; v < 256; v++) { let s = 0; for (let k = -4; k <= 4; k++) { const j = v + k; if (j >= 0 && j < 256) s += hh[j]; } if (s > bv) { bv = s; best = v; } }
+    return best;
+  });
+}
+function detectBoxes(d, w, h, area, thr, minFrac, glare) {
   const ax = Math.max(0, Math.floor(area.x)), ay = Math.max(0, Math.floor(area.y));
   const aw = Math.min(w - ax, Math.floor(area.w)), ah = Math.min(h - ay, Math.floor(area.h));
-  if (aw < 4 || ah < 4) return [];
-  const hist = [new Uint32Array(256), new Uint32Array(256), new Uint32Array(256)];
-  let n = 0;
-  for (let y = ay; y < ay + ah; y += 2) for (let x = ax; x < ax + aw; x += 2) {
-    const i = (y * w + x) * 4; hist[0][d[i]]++; hist[1][d[i + 1]]++; hist[2][d[i + 2]]++; n++;
-  }
-  const bg = hist.map(hh => { let c = 0; for (let v = 0; v < 256; v++) { c += hh[v]; if (c >= n / 2) return v; } return 128; });
+  if (aw < 4 || ah < 4) return { boxes: [], bg: [128, 128, 128] };
+  const bg = bgOf(d, w, { x: ax, y: ay, w: aw, h: ah });
   let mask = new Uint8Array(aw * ah);
-  const t2 = thr * thr;
+  const dist = new Uint8Array(aw * ah), t2 = thr * thr;
   for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) {
     const i = ((y + ay) * w + (x + ax)) * 4;
-    const dr = d[i] - bg[0], dg = d[i + 1] - bg[1], db = d[i + 2] - bg[2];
-    if (dr * dr + dg * dg + db * db > t2) mask[y * aw + x] = 1;
+    const dr = d[i] - bg[0], dg = d[i + 1] - bg[1], db = d[i + 2] - bg[2], q = dr * dr + dg * dg + db * db;
+    dist[y * aw + x] = Math.min(255, Math.round(Math.sqrt(q)));
+    if (q > t2) mask[y * aw + x] = 1;
   }
   mask = morph(mask, aw, ah, 2, true);
   mask = morph(mask, aw, ah, 2, false);
-  const lab = new Uint8Array(aw * ah), stack = new Int32Array(aw * ah), out = [];
+  const lab = new Uint8Array(aw * ah), stack = new Int32Array(aw * ah), out = [], hist = new Uint32Array(256);
   const minArea = Math.max(30, minFrac * w * h);
   for (let s = 0; s < aw * ah; s++) {
     if (!mask[s] || lab[s]) continue;
-    let sp = 0; stack[sp++] = s; lab[s] = 1;
+    let sp = 0; stack[sp++] = s; lab[s] = 1; hist.fill(0);
     let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1, cnt = 0;
     while (sp) {
       const p = stack[--sp], px = p % aw, py = (p / aw) | 0;
-      cnt++; if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+      cnt++; hist[dist[p]]++;
+      if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
       for (let dy = -1; dy <= 1; dy++) {
         const ny = py + dy; if (ny < 0 || ny >= ah) continue;
         for (let dx = -1; dx <= 1; dx++) {
@@ -189,9 +273,11 @@ function detectBoxes(d, w, h, area, thr, minFrac) {
       }
     }
     const bw = x1 - x0 + 1, bh = y1 - y0 + 1, ar = bw / bh;
-    if (cnt >= minArea && ar < 5 && ar > 0.2) out.push({ x: x0 + ax, y: y0 + ay, w: bw, h: bh });
+    let c = 0, p95 = 255; const target = 0.95 * cnt;
+    for (let v = 0; v < 256; v++) { c += hist[v]; if (c >= target) { p95 = v; break; } }
+    if (cnt >= minArea && ar < 5 && ar > 0.2 && bw * bh < 0.15 * aw * ah) out.push({ x: x0 + ax, y: y0 + ay, w: bw, h: bh, p95, glare: glare > 0 && p95 < glare });
   }
-  return out;
+  return { boxes: out.filter(b => !b.glare), dropped: out.filter(b => b.glare), bg };
 }
 function morph(m, w, h, iters, dilate) {
   let a = m;
@@ -213,6 +299,24 @@ function morph(m, w, h, iters, dilate) {
   }
   return a;
 }
+// Divide one box along a line the user drew. All numbers are in small-image pixels.
+function splitBox(d, w, h, bg, thr, rect, line) {
+  const x0 = Math.max(0, Math.floor(rect.x)), y0 = Math.max(0, Math.floor(rect.y));
+  const x1 = Math.min(w, Math.ceil(rect.x + rect.w)), y1 = Math.min(h, Math.ceil(rect.y + rect.h));
+  const lx = line.x1 - line.x0, ly = line.y1 - line.y0, t2 = thr * thr;
+  const A = { xs: [], ys: [] }, B = { xs: [], ys: [] };
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const i = (y * w + x) * 4, dr = d[i] - bg[0], dg = d[i + 1] - bg[1], db = d[i + 2] - bg[2];
+    if (dr * dr + dg * dg + db * db <= t2) continue;
+    const side = (x - line.x0) * ly - (y - line.y0) * lx, T = side >= 0 ? A : B;
+    T.xs.push(x); T.ys.push(y);
+  }
+  const total = A.xs.length + B.xs.length;
+  if (!total || Math.min(A.xs.length, B.xs.length) < 0.04 * total) return null;
+  const q = (a, p) => { const s = Int32Array.from(a).sort(); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
+  const ext = T => { const xa = q(T.xs, 0.005), xb = q(T.xs, 0.995), ya = q(T.ys, 0.005), yb = q(T.ys, 0.995); return { x: xa, y: ya, w: xb - xa + 1, h: yb - ya + 1 }; };
+  return [ext(A), ext(B)];
+}
 function parseBn(j) {
   if (!j || !Array.isArray(j.items)) {
     const why = j && (j.detail ? JSON.stringify(j.detail) : j.error);
@@ -231,16 +335,16 @@ function parseBn(j) {
       if (m) { no = decodeURIComponent(m[1]); type = "set"; break; }
     }
     const T = /fig/.test(type) ? "MINIFIG" : type === "part" ? "PART" : type === "set" ? "SET" : "OTHER";
-    return { no, type: T, name: it.name || "", img: it.img_url || "", score: typeof it.score === "number" ? it.score : null };
+    return { no, type: T, name: dec(it.name || ""), img: it.img_url || "", score: typeof it.score === "number" ? it.score : null };
   });
 }
 function themeName(cats, id, mode) {
   let cur = cats && cats[id];
   if (!cur) return id ? "Category " + id : "Unknown";
-  if (mode === "leaf") return cur.name;
+  if (mode === "leaf") return dec(cur.name);
   let g = 0;
   while (cur.parent && cats[cur.parent] && g++ < 8) cur = cats[cur.parent];
-  return cur.name;
+  return dec(cur.name);
 }
 function groupThemes(figs, cats, mode) {
   const g = new Map();
@@ -270,11 +374,69 @@ function themeAvg(row, priceOf) {
   for (const f of row.sample) { const p = priceOf(f.no); if (p && p.avg > 0) v.push(p.avg); }
   return { avg: v.length ? v.reduce((a, b) => a + b, 0) / v.length : null, n: v.length, of: row.sample.length };
 }
+// Try to pull a merged box apart without help: shrink the coloured area until it breaks into 2+ pieces, then grow each piece back.
+function autoSplit(d, w, h, bg, thr, rect, minArea) {
+  const x0 = Math.max(0, Math.floor(rect.x)), y0 = Math.max(0, Math.floor(rect.y));
+  const bw = Math.min(w - x0, Math.ceil(rect.w)), bh = Math.min(h - y0, Math.ceil(rect.h));
+  if (bw < 8 || bh < 8) return null;
+  const t2 = thr * thr; let m = new Uint8Array(bw * bh);
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+    const i = ((y + y0) * w + x + x0) * 4, dr = d[i] - bg[0], dg = d[i + 1] - bg[1], db = d[i + 2] - bg[2];
+    if (dr * dr + dg * dg + db * db > t2) m[y * bw + x] = 1;
+  }
+  m = morph(m, bw, bh, 2, true); m = morph(m, bw, bh, 2, false);
+  const label = (mask) => {
+    const lab = new Int32Array(bw * bh), st = new Int32Array(bw * bh), comps = []; let id = 0;
+    for (let s = 0; s < bw * bh; s++) {
+      if (!mask[s] || lab[s]) continue;
+      id++; let sp = 0, cnt = 0; st[sp++] = s; lab[s] = id;
+      while (sp) {
+        const p = st[--sp], px = p % bw, py = (p / bw) | 0; cnt++;
+        for (let dy = -1; dy <= 1; dy++) { const ny = py + dy; if (ny < 0 || ny >= bh) continue;
+          for (let dx = -1; dx <= 1; dx++) { const nx = px + dx; if (nx < 0 || nx >= bw) continue; const q = ny * bw + nx; if (mask[q] && !lab[q]) { lab[q] = id; st[sp++] = q; } } }
+      }
+      comps.push({ id, cnt });
+    }
+    return { lab, comps };
+  };
+  let cur = m;
+  for (let k = 1; k <= 12; k++) {
+    cur = morph(cur, bw, bh, 1, false);
+    const { lab, comps } = label(cur);
+    let tot = 0; for (let p = 0; p < bw * bh; p++) if (m[p]) tot++;
+    const big = comps.filter(c => c.cnt >= Math.max(12, minArea * 0.25, tot * 0.12 * Math.pow(0.8, k)));
+    if (big.length >= 2) {
+      // grow seeds back through the original mask (multi-source BFS)
+      const own = new Int32Array(bw * bh), keep = new Set(big.map(c => c.id)), q = [];
+      for (let p = 0; p < bw * bh; p++) if (keep.has(lab[p])) { own[p] = lab[p]; q.push(p); }
+      for (let qi = 0; qi < q.length; qi++) {
+        const p = q[qi], px = p % bw, py = (p / bw) | 0;
+        for (let dy = -1; dy <= 1; dy++) { const ny = py + dy; if (ny < 0 || ny >= bh) continue;
+          for (let dx = -1; dx <= 1; dx++) { const nx = px + dx; if (nx < 0 || nx >= bw) continue; const r = ny * bw + nx; if (m[r] && !own[r]) { own[r] = own[p]; q.push(r); } } }
+      }
+      const ext = new Map();
+      for (let p = 0; p < bw * bh; p++) { const o = own[p]; if (!o) continue; const px = p % bw, py = (p / bw) | 0; let e = ext.get(o); if (!e) ext.set(o, e = { a: px, b: py, c: px, d: py, n: 0 }); e.a = Math.min(e.a, px); e.b = Math.min(e.b, py); e.c = Math.max(e.c, px); e.d = Math.max(e.d, py); e.n++; }
+      const outB = [...ext.values()].filter(e => e.n >= Math.max(minArea * 0.5, tot * 0.15)).map(e => ({ x: e.a + x0, y: e.b + y0, w: e.c - e.a + 1, h: e.d - e.b + 1 }));
+      return outB.length >= 2 ? outB : null;
+    }
+    if (!comps.length) return null;
+  }
+  return null;
+}
 /* CORE-END */
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const T = s => esc(dec(s));
 const usd = v => "$" + (Number(v) || 0).toFixed(2);
+const blImg = (type, no) => "https://img.bricklink.com/ItemImage/" + (type === "MINIFIG" ? "MN" : "PN") + "/0/" + encodeURIComponent(no) + ".png";
+const blPage = (type, no) => "https://www.bricklink.com/v2/catalog/catalogitem.page?" + (type === "MINIFIG" ? "M" : "P") + "=" + encodeURIComponent(no);
+/* a picture that falls back to a second address, then hides itself */
+const pic = (src, fb) => '<img src="' + esc(src) + '" data-fb="' + esc(fb || "") + '" referrerpolicy="no-referrer" alt="">';
+document.addEventListener("error", e => {
+  const im = e.target; if (!im || im.tagName !== "IMG" || !im.dataset) return;
+  if (im.dataset.fb && !im.dataset.tried) { im.dataset.tried = "1"; im.src = im.dataset.fb; } else im.style.visibility = "hidden";
+}, true);
 
 /* ---------- settings, cache, log ---------- */
 const DEF = { url: "https://brickcheck-relay.dblyle.workers.dev", key: "", per: 8, max: 40 };
@@ -361,18 +523,63 @@ async function pool(list, n, fn) {
   }));
 }
 
-/* ---------- navigation ---------- */
-const STEPS = { "s-photo": "1 Photo", "s-review": "2 Pieces", "s-id": "3 Identify", "s-report": "4 Values", "s-set": "Settings" };
-let cur = "s-photo", prev = "s-photo";
-function show(id) {
-  if (id !== "s-set") prev = id;
+/* ---------- state ---------- */
+const S = { img: null, W: 0, H: 0, sc: 1, dpr: 1, mode: "area", area: null, boxes: [], drag: null, nid: 1, work: null, split: 0, ignored: 0,
+  items: [], identSig: null, units: new Map(), unitSig: null, cats: null, group: "root", fp: new Map(), open: new Set(), det: new Set() };
+const boxSig = () => JSON.stringify(S.boxes.map(b => [b.x, b.y, b.w, b.h].map(Math.round)));
+const unitSigNow = () => S.items.map(it => (it.skip || it.pick < 0 || !it.cands[it.pick]) ? "-" : it.cands[it.pick].type + ":" + it.cands[it.pick].no).join("|");
+
+/* ---------- navigation: steps bar, Back buttons, browser/phone back ---------- */
+const ORDER = ["s-photo", "s-review", "s-id", "s-report"], LABEL = ["Photo", "Pieces", "Identify", "Values"];
+let cur = "s-photo";
+$("steps").innerHTML = ORDER.map((s, i) => '<li data-s="' + s + '"><i>' + (i + 1) + "</i><span>" + LABEL[i] + "</span></li>").join("");
+function canShow(id) {
+  if (id === "s-photo" || id === "s-set") return true;
+  if (id === "s-review") return !!S.img;
+  if (id === "s-id") return !!S.img && S.items.length > 0 && S.identSig === boxSig();
+  if (id === "s-report") return S.units.size > 0 && S.unitSig === unitSigNow() && S.identSig === boxSig();
+  return false;
+}
+function paintHeader() {
+  const set = cur === "s-set", i = ORDER.indexOf(cur);
+  $("steps").classList.toggle("hide", set);
+  $("ttl").textContent = set ? "Settings" : "BrickSnap";
+  $("back").classList.toggle("hide", cur === "s-photo");
+  [...$("steps").children].forEach((li, n) => {
+    li.className = (n < i ? "done" : n === i ? "now" : "") + (n !== i && canShow(ORDER[n]) ? " can" : "");
+    li.firstChild.textContent = n < i ? "✓" : String(n + 1);
+  });
+}
+const hist = ["s-photo"];   /* the step shown at each browser-history position */
+function show(id, fromPop) {
   cur = id;
-  for (const s in STEPS) $(s).classList.toggle("hide", s !== id);
-  $("crumb").textContent = STEPS[id];
+  for (const s of ORDER.concat("s-set")) $(s).classList.toggle("hide", s !== id);
+  if (!fromPop) {
+    const i = (history.state && history.state.i) || 0;
+    try {
+      if (hist[i] === id) history.replaceState({ s: id, i }, "");
+      else { hist.length = i + 1; hist[i + 1] = id; history.pushState({ s: id, i: i + 1 }, ""); }
+    } catch (e) {}
+  }
+  paintHeader();
   window.scrollTo(0, 0);
 }
-$("gear").onclick = () => { if (cur === "s-set") { show(prev); return; } $("set-url").value = CFG.url; $("set-key").value = CFG.key; $("set-per").value = CFG.per; $("set-max").value = CFG.max; $("settest").textContent = ""; show("s-set"); };
-$("b-close").onclick = () => show(prev);
+function goBack() {
+  if (cur === "s-set") { history.back(); return; }
+  const i = ORDER.indexOf(cur); if (i <= 0) return;
+  const t = ORDER[i - 1], si = (history.state && history.state.i) || 0;
+  if (si > 0 && hist[si - 1] === t) history.back(); else show(t);
+}
+$("back").onclick = goBack;
+$("steps").addEventListener("click", e => { const li = e.target.closest("li"); if (!li) return; const id = li.dataset.s; if (id !== cur && canShow(id)) show(id); });
+window.addEventListener("popstate", e => {
+  if (!$("camwrap").classList.contains("hide")) { closeCam(); try { history.pushState({ s: cur, i: (history.state && history.state.i) || 0 }, ""); } catch (x) {} return; }
+  const id = e.state && e.state.s;
+  show(id && canShow(id) ? id : "s-photo", true);
+  if (cur === "s-review") fit();
+});
+$("gear").onclick = () => { if (cur === "s-set") { history.back(); return; } $("set-url").value = CFG.url; $("set-key").value = CFG.key; $("set-per").value = CFG.per; $("set-max").value = CFG.max; $("settest").textContent = ""; show("s-set"); };
+$("b-close").onclick = () => history.back();
 $("b-save").onclick = async () => {
   CFG.url = $("set-url").value.trim(); CFG.key = $("set-key").value.trim();
   CFG.per = Math.max(1, +$("set-per").value || 8); CFG.max = Math.max(5, +$("set-max").value || 40);
@@ -389,7 +596,6 @@ $("b-log").onclick = async () => { try { await navigator.clipboard.writeText(LOG
 $("b-cache").onclick = () => { purge(); $("b-cache").textContent = "Cleared"; setTimeout(() => $("b-cache").textContent = "Clear saved prices", 1500); };
 
 /* ---------- step 1: photo ---------- */
-const S = { img: null, W: 0, H: 0, sc: 1, dpr: 1, mode: "area", area: null, boxes: [], drag: null, nid: 1, items: [], units: new Map(), cats: null, group: "root", fp: new Map(), open: new Set() };
 $("b-cam").onclick = () => $("f-cam").click();
 $("b-lib").onclick = () => $("f-lib").click();
 $("f-cam").onchange = e => pickFile(e.target);
@@ -400,14 +606,48 @@ async function pickFile(inp) {
   const url = URL.createObjectURL(f), im = new Image();
   im.src = url;
   try { await im.decode(); } catch (e) { alert("Couldn't open that photo."); return; }
-  const k = Math.min(1, 2200 / Math.max(im.naturalWidth, im.naturalHeight));
-  const c = document.createElement("canvas");
-  c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
-  c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+  adopt(im, im.naturalWidth, im.naturalHeight);
   URL.revokeObjectURL(url);
+}
+function adopt(src, w, h) {
+  const k = Math.min(1, 2200 / Math.max(w, h));
+  const c = document.createElement("canvas");
+  c.width = Math.round(w * k); c.height = Math.round(h * k);
+  c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
   S.img = c; S.W = c.width; S.H = c.height; S.area = null; S.boxes = []; S.nid = 1; S.mode = "area";
+  S.items = []; S.identSig = null; S.units = new Map(); S.unitSig = null; S.det = new Set();
   show("s-review"); fit(); findPieces();
 }
+
+/* ---------- live camera with flashlight button ---------- */
+let camStream = null, torchOn = false;
+async function openCam() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $("f-cam").click(); return; }
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false });
+  } catch (e) { log("camera " + e.name + " " + e.message); alert("Couldn't start the camera (" + e.name + "). Allow camera access for this site, or use Take photo."); return; }
+  const v = $("cam-v"); v.srcObject = camStream;
+  $("camwrap").classList.remove("hide");
+  try { await v.play(); } catch (e) {}
+  torchOn = false; paintTorch();
+  const st = camStream.getVideoTracks()[0].getSettings ? camStream.getVideoTracks()[0].getSettings() : {};
+  $("cam-msg").textContent = "Camera " + (st.width || v.videoWidth) + " × " + (st.height || v.videoHeight);
+}
+function closeCam() {
+  if (camStream) camStream.getTracks().forEach(t => t.stop());
+  camStream = null; torchOn = false; $("cam-v").srcObject = null; $("camwrap").classList.add("hide");
+}
+function paintTorch() { $("cam-t").classList.toggle("on", torchOn); }
+async function toggleTorch() {
+  const t = camStream && camStream.getVideoTracks()[0]; if (!t) return;
+  try {
+    await t.applyConstraints({ advanced: [{ torch: !torchOn }] });
+    torchOn = !torchOn; paintTorch();
+    $("cam-msg").textContent = torchOn ? "Light on. If your phone's light isn't lit, this browser doesn't allow it." : "Light off";
+  } catch (e) { log("torch " + e.name + " " + e.message); $("cam-msg").textContent = "This browser doesn't allow the light. Use Take photo and the camera's own flash instead."; }
+}
+$("b-live").onclick = openCam; $("cam-x").onclick = closeCam; $("cam-t").onclick = toggleTorch;
+$("cam-shot").onclick = () => { const v = $("cam-v"); if (!v.videoWidth) return; adopt(v, v.videoWidth, v.videoHeight); closeCam(); };
 
 /* ---------- step 2: find and fix boxes ---------- */
 const cv = $("cv"), cx = cv.getContext("2d");
@@ -438,8 +678,12 @@ function draw() {
   });
   const d = S.drag;
   if (d && d.moved && S.mode !== "select") {
-    cx.strokeStyle = S.mode === "area" ? "#4cc38a" : "#6aa5ff"; cx.setLineDash([8 / S.sc, 5 / S.sc]);
-    const r = nrect(d); cx.strokeRect(r.x, r.y, r.w, r.h); cx.setLineDash([]);
+    if (S.mode === "split") {
+      cx.strokeStyle = "#4cc38a"; cx.lineWidth = 3.5 / S.sc; cx.beginPath(); cx.moveTo(d.x0, d.y0); cx.lineTo(d.x1, d.y1); cx.stroke(); cx.lineWidth = lw;
+    } else {
+      cx.strokeStyle = S.mode === "area" ? "#4cc38a" : "#6aa5ff"; cx.setLineDash([8 / S.sc, 5 / S.sc]);
+      const r = nrect(d); cx.strokeRect(r.x, r.y, r.w, r.h); cx.setLineDash([]);
+    }
   }
 }
 const nrect = d => ({ x: Math.min(d.x0, d.x1), y: Math.min(d.y0, d.y1), w: Math.abs(d.x1 - d.x0), h: Math.abs(d.y1 - d.y0) });
@@ -458,6 +702,7 @@ cv.addEventListener("pointerup", e => {
   const r = nrect(d);
   if (S.mode === "area" && d.moved && r.w > 20 && r.h > 20) { S.area = r; findPieces(); }
   else if (S.mode === "draw" && d.moved && r.w * S.sc > 12 && r.h * S.sc > 12) { S.boxes.push({ id: S.nid++, x: r.x, y: r.y, w: r.w, h: r.h, sel: false }); }
+  else if (S.mode === "split" && d.moved && Math.hypot(d.x1 - d.x0, d.y1 - d.y0) * S.sc > 20) doSplit(d);
   else if (S.mode === "select" && !d.moved) {
     let best = null;
     for (const b of S.boxes) if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) if (!best || b.w * b.h < best.w * best.h) best = b;
@@ -465,16 +710,23 @@ cv.addEventListener("pointerup", e => {
   }
   draw(); updCount();
 });
+const MODES = { area: "m-area", select: "m-select", draw: "m-draw", split: "m-split" };
 function setMode(m) {
   S.mode = m;
-  $("m-area").classList.toggle("on", m === "area"); $("m-select").classList.toggle("on", m === "select"); $("m-draw").classList.toggle("on", m === "draw");
+  for (const k in MODES) $(MODES[k]).classList.toggle("on", k === m);
   setHint(); draw();
 }
 function setHint() {
   $("hint").textContent = S.mode === "area" ? "Drag a box around just the tray or table the parts are on. The pieces are found again inside it, ignoring the keyboard, edges and glare."
-    : S.mode === "draw" ? "Drag to draw a box around one piece that was missed or merged." : "Tap a box to select it. Delete removes it. Select two or more and tap Merge to combine them. If boxes are picking up the background, glare or keyboard, use Set tray area (optional).";
+    : S.mode === "draw" ? "Drag to draw a box around one piece that was missed."
+    : S.mode === "split" ? "Drag a line across the gap between two pieces that share one box. The box is cut along your line."
+    : "Tap a box to select it. Delete removes it. Select two or more and tap Merge to combine them. If boxes are picking up the background, glare or keyboard, use Set tray area (optional).";
 }
-$("m-area").onclick = () => setMode("area"); $("m-select").onclick = () => setMode("select"); $("m-draw").onclick = () => setMode("draw");
+function flash(t) {
+  const h = $("hint"); h.textContent = t; h.classList.add("warn");
+  clearTimeout(flash.t); flash.t = setTimeout(() => { h.classList.remove("warn"); setHint(); }, 6000);
+}
+for (const k in MODES) $(MODES[k]).onclick = () => setMode(k);
 $("b-del").onclick = () => { S.boxes = S.boxes.filter(b => !b.sel); draw(); updCount(); };
 $("b-merge").onclick = () => {
   const sel = S.boxes.filter(b => b.sel); if (sel.length < 2) return;
@@ -483,24 +735,63 @@ $("b-merge").onclick = () => {
 };
 $("thr").oninput = () => { $("thrv").textContent = $("thr").value; };
 $("thrv").textContent = $("thr").value;
+/* box found at the small working size -> box on the full photo, with a little breathing room */
+function fullBox(b, k) {
+  const px = b.w * 0.04 / k, py = b.h * 0.04 / k;
+  const x = Math.max(0, b.x / k - px), y = Math.max(0, b.y / k - py);
+  return { id: S.nid++, x, y, w: Math.min(S.W - x, b.w / k + 2 * px), h: Math.min(S.H - y, b.h / k + 2 * py), sel: false };
+}
 function findPieces() {
   const k = Math.min(1, 700 / Math.max(S.W, S.H));
   const sm = document.createElement("canvas"); sm.width = Math.round(S.W * k); sm.height = Math.round(S.H * k);
   sm.getContext("2d").drawImage(S.img, 0, 0, sm.width, sm.height);
   const id = sm.getContext("2d").getImageData(0, 0, sm.width, sm.height);
   const a = S.area || { x: 0, y: 0, w: S.W, h: S.H };
-  const raw = detectBoxes(id.data, sm.width, sm.height, { x: a.x * k, y: a.y * k, w: a.w * k, h: a.h * k }, +$("thr").value, 0.00035);
-  S.boxes = raw.map(b => {
-    const px = b.w * 0.04 / k, py = b.h * 0.04 / k;
-    const x = Math.max(0, b.x / k - px), y = Math.max(0, b.y / k - py);
-    return { id: S.nid++, x, y, w: Math.min(S.W - x, b.w / k + 2 * px), h: Math.min(S.H - y, b.h / k + 2 * py), sel: false };
-  });
+  const thr = +$("thr").value, minA = 0.00035 * sm.width * sm.height;
+  const res = detectBoxes(id.data, sm.width, sm.height, { x: a.x * k, y: a.y * k, w: a.w * k, h: a.h * k }, thr, 0.00035, Math.min(80, thr * 2.1));
+  S.work = { d: id.data, w: sm.width, h: sm.height, k, bg: res.bg };
+  let raw = res.boxes; S.split = 0; S.ignored = res.dropped.length;
+  if (raw.length >= 4) {
+    const ar = raw.map(b => b.w * b.h).sort((x, y) => x - y), med = ar[ar.length >> 1], out = [];
+    for (const b of raw) {
+      const parts = b.w * b.h > 2 * med ? autoSplit(id.data, sm.width, sm.height, res.bg, thr, b, minA) : null;
+      if (parts) { out.push(...parts); S.split++; } else out.push(b);
+    }
+    raw = out;
+  }
+  S.boxes = raw.map(b => fullBox(b, k));
   setMode("select"); updCount();
+}
+function doSplit(d) {
+  const mx = (d.x0 + d.x1) / 2, my = (d.y0 + d.y1) / 2; let best = null;
+  for (const b of S.boxes) if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h && (!best || b.w * b.h < best.w * best.h)) best = b;
+  if (!best) { flash("Draw the line across a box, over the gap between the two pieces."); return; }
+  const W = S.work; if (!W) return; const k = W.k;
+  const parts = splitBox(W.d, W.w, W.h, W.bg, +$("thr").value, { x: best.x * k, y: best.y * k, w: best.w * k, h: best.h * k }, { x0: d.x0 * k, y0: d.y0 * k, x1: d.x1 * k, y1: d.y1 * k });
+  if (!parts) { flash("That line didn't separate two pieces. Drag it right through the gap between them, from one edge of the box to the other. Or use Draw box."); return; }
+  S.boxes = S.boxes.filter(b => b !== best);
+  for (const p of parts) S.boxes.push(fullBox(p, k));
+  S.split = 0;
 }
 $("b-find").onclick = findPieces;
 $("thr").onchange = () => { if (S.img) findPieces(); };
-function updCount() { const n = S.boxes.length; $("count").textContent = n ? n + " piece" + (n === 1 ? "" : "s") + " found" + (S.boxes.some(b => b.sel) ? " · " + S.boxes.filter(b => b.sel).length + " selected" : "") : ""; $("b-ident").disabled = !n; }
-$("b-back1").onclick = () => show("s-photo");
+function bigBoxes() {
+  if (S.boxes.length < 4) return [];
+  const ar = S.boxes.map(b => b.w * b.h).sort((a, b) => a - b), med = ar[ar.length >> 1];
+  return S.boxes.map((b, i) => b.w * b.h > 2.2 * med ? i + 1 : 0).filter(Boolean);
+}
+function updCount() {
+  const n = S.boxes.length, sel = S.boxes.filter(b => b.sel).length;
+  $("count").textContent = (n ? n + " piece" + (n === 1 ? "" : "s") : "No pieces") + (sel ? " · " + sel + " selected" : "");
+  $("b-ident").disabled = !n;
+  const notes = [], big = bigBoxes();
+  if (S.split) notes.push("Pulled " + S.split + " touching group" + (S.split === 1 ? "" : "s") + " apart automatically.");
+  if (big.length) notes.push("Box" + (big.length > 1 ? "es " : " ") + big.join(", ") + (big.length > 1 ? " may each hold" : " may hold") + " more than one piece. Use Split to cut " + (big.length > 1 ? "them" : "it") + " apart.");
+  if (S.ignored) notes.push(S.ignored + " faint patch" + (S.ignored === 1 ? "" : "es") + " ignored as glare or reflections. Missing a pale piece? Lower Sensitivity or use Draw box.");
+  $("notes").innerHTML = notes.map(t => "<div>" + esc(t) + "</div>").join("");
+  paintHeader();
+}
+$("b-back1").onclick = goBack;
 
 /* ---------- step 3: identify ---------- */
 function cropBlob(b, maxDim) {
@@ -509,23 +800,24 @@ function cropBlob(b, maxDim) {
   const k = Math.min(1, maxDim / Math.max(w, h));
   const c = document.createElement("canvas"); c.width = Math.max(8, Math.round(w * k)); c.height = Math.max(8, Math.round(h * k));
   c.getContext("2d").drawImage(S.img, x, y, w, h, 0, 0, c.width, c.height);
-  const t = document.createElement("canvas"), tk = Math.min(1, 140 / Math.max(c.width, c.height));
+  const t = document.createElement("canvas"), tk = Math.min(1, 360 / Math.max(c.width, c.height));
   t.width = Math.round(c.width * tk); t.height = Math.round(c.height * tk); t.getContext("2d").drawImage(c, 0, 0, t.width, t.height);
-  return new Promise(res => c.toBlob(bb => res({ blob: bb, thumb: t.toDataURL("image/jpeg", 0.75) }), "image/jpeg", 0.9));
+  return new Promise(res => c.toBlob(bb => res({ blob: bb, thumb: t.toDataURL("image/jpeg", 0.82) }), "image/jpeg", 0.9));
 }
 $("b-ident").onclick = async () => {
   if (!CFG.key) { show("s-photo"); $("needset").classList.remove("hide"); return; }
+  const sig = boxSig();
+  if (S.items.length && S.identSig === sig) { show("s-id"); renderId(); return; }
   const boxes = S.boxes.slice().sort((a, b) => (Math.round(a.y / (S.H / 12)) - Math.round(b.y / (S.H / 12))) || a.x - b.x);
-  S.items = [];
+  S.items = []; S.identSig = sig; S.units = new Map(); S.unitSig = null;
   for (const b of boxes) { const c = await cropBlob(b, 640); S.items.push({ blob: c.blob, thumb: c.thumb, state: "wait", cands: [], pick: -1, skip: false, err: "" }); }
   show("s-id"); renderId(); runIdent();
 };
 async function runIdent() {
-  let done = 0; const tot = S.items.length;
-  const upd = () => { $("idprog").innerHTML = done < tot ? '<span class="spin"></span> Identifying ' + (done + 1 > tot ? tot : done + 1) + " of " + tot + "…" : "Identified " + tot + " pieces. Check the matches below, fix any that look wrong, then tap Get values."; $("idbar").style.width = (100 * done / tot) + "%"; };
+  const items = S.items; let done = 0; const tot = items.length;
+  const upd = () => { $("idprog").innerHTML = done < tot ? '<span class="spin"></span> Identifying ' + (done + 1 > tot ? tot : done + 1) + " of " + tot + "…" : "Identified " + tot + " of " + tot + "."; $("idbar").style.width = (100 * done / tot) + "%"; };
   upd();
-  await pool(S.items, 3, async it => { await identOne(it); done++; upd(); renderId(); });
-  $("b-values").disabled = !S.items.some(i => i.pick >= 0 && !i.skip);
+  await pool(items, 3, async it => { await identOne(it); done++; if (S.items === items) { upd(); renderId(); } });
 }
 async function identOne(it, kind) {
   it.state = "busy"; it.err = "";
@@ -537,24 +829,26 @@ async function identOne(it, kind) {
 }
 function renderId() {
   $("idlist").innerHTML = S.items.map((it, i) => {
-    let body;
-    if (it.state === "wait" || it.state === "busy") body = '<span class="spin"></span> <span class="mu">Working…</span>';
-    else if (it.state === "err") body = '<div class="err">' + esc(it.err) + "</div>";
-    else {
-      const top = it.cands[it.pick >= 0 ? it.pick : 0], low = it.pick >= 0 && top.score != null && top.score < 0.5;
-      body = (it.pick < 0 ? '<div class="warn">No usable match. Retry as a part or minifig, or type an ID.</div>' : low ? '<div class="warn">Low confidence. Check this one.</div>' : "") +
-        '<div class="cands">' + it.cands.map((c, j) => {
-          const ok = c.type === "PART" || c.type === "MINIFIG";
-          return '<button class="cand' + (j === it.pick ? " on" : "") + (ok ? "" : " dim") + '" data-act="pick" data-i="' + i + '" data-j="' + j + '"' + (ok ? "" : " disabled") + ">" +
-            (c.img ? '<img src="' + esc(c.img) + '" referrerpolicy="no-referrer" alt="">' : "") + "<b>" + esc(c.no) + "</b><span>" + (ok ? "" : esc(c.type.toLowerCase()) + " · ") + esc(c.name) + "</span>" + (c.score != null ? "<span>" + Math.round(c.score * 100) + "%</span>" : "") + "</button>";
-        }).join("") + "</div>";
-    }
-    return '<div class="card' + (it.skip ? " skip" : "") + '"><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><img class="thumb" src="' + it.thumb + '" alt=""><div style="flex:1;min-width:0"><div class="mu">Piece ' + (i + 1) + "</div>" + body +
-      '<div class="row"><button class="btn sm" data-act="retry" data-i="' + i + '" data-k="parts">Retry as part</button><button class="btn sm" data-act="retry" data-i="' + i + '" data-k="figs">Retry as minifig</button><button class="btn sm" data-act="skip" data-i="' + i + '">' + (it.skip ? "Include" : "Skip") + "</button></div>" +
-      '<div class="row" style="margin-top:6px"><input type="text" id="mid' + i + '" placeholder="Type a BrickLink ID" style="flex:1;min-width:120px" autocapitalize="off" autocorrect="off"><button class="btn sm" data-act="man" data-i="' + i + '" data-t="PART">As part</button><button class="btn sm" data-act="man" data-i="' + i + '" data-t="MINIFIG">As minifig</button></div></div></div></div>';
+    const busy = it.state === "wait" || it.state === "busy", c = it.pick >= 0 ? it.cands[it.pick] : null;
+    let right;
+    if (busy) right = '<div class="ph"><span class="spin"></span></div><figcaption>Working…</figcaption>';
+    else if (c) {
+      const p = c.score != null ? Math.round(c.score * 100) : null;
+      right = '<div class="ph">' + pic(blImg(c.type, c.no), c.img) + (p != null ? '<span class="pct ' + (c.score >= 0.8 ? "" : c.score >= 0.5 ? "mid" : "low") + '">' + p + "%</span>" : "") + '</div><figcaption title="' + esc(c.no) + '">' + T(c.name) + "</figcaption>";
+    } else right = '<div class="ph">' + (it.state === "err" ? "Error" : "No match") + '</div><figcaption class="' + (it.state === "err" ? "err" : "warn") + '">' + (it.state === "err" ? "Couldn't identify" : "No usable match") + "</figcaption>";
+    let alts = "";
+    if (!busy && it.cands.length > 1) alts = '<div class="alts">' + it.cands.map((a, j) => {
+      const ok = a.type === "PART" || a.type === "MINIFIG";
+      return '<button class="alt' + (j === it.pick ? " on" : "") + (ok ? "" : " dim") + '" data-act="pick" data-i="' + i + '" data-j="' + j + '" title="' + esc(a.no + " " + dec(a.name)) + '"' + (ok ? "" : " disabled") + ">" + pic(blImg(a.type, a.no), a.img) + (a.score != null ? "<span>" + Math.round(a.score * 100) + "%</span>" : "") + "</button>";
+    }).join("") + "</div>";
+    return '<div class="card' + (it.skip ? " skip" : "") + '"><div class="pair"><figure><div class="ph"><img src="' + it.thumb + '" alt=""></div><figcaption>Your photo</figcaption></figure><figure>' + right + "</figure></div>" +
+      (it.state === "err" ? '<div class="err note">' + esc(it.err) + "</div>" : "") + alts +
+      '<div class="row acts"><button class="btn sm" data-act="retry" data-i="' + i + '" data-k="parts"' + (busy ? " disabled" : "") + '>Retry as part</button><button class="btn sm" data-act="retry" data-i="' + i + '" data-k="figs"' + (busy ? " disabled" : "") + '>Retry as minifig</button><button class="btn sm" data-act="skip" data-i="' + i + '">' + (it.skip ? "Include" : "Skip") + "</button></div></div>";
   }).join("");
-  $("b-values").disabled = !S.items.some(i => i.pick >= 0 && !i.skip);
-  $("b-values").textContent = "Get values (" + S.items.filter(i => i.pick >= 0 && !i.skip).length + ")";
+  const n = S.items.filter(i => i.pick >= 0 && !i.skip).length;
+  $("b-values").disabled = !n;
+  $("b-values").textContent = n ? "Get values (" + n + ")" : "Get values";
+  paintHeader();
 }
 $("idlist").addEventListener("click", async e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
@@ -562,26 +856,25 @@ $("idlist").addEventListener("click", async e => {
   if (a === "pick") { it.pick = +b.dataset.j; renderId(); }
   else if (a === "skip") { it.skip = !it.skip; renderId(); }
   else if (a === "retry") { it.state = "busy"; renderId(); await identOne(it, b.dataset.k); renderId(); }
-  else if (a === "man") {
-    const v = ($("mid" + i).value || "").trim(); if (!v) return;
-    it.cands = [{ no: v, type: b.dataset.t, name: "Typed by you", img: "", score: null }].concat(it.cands.filter(c => c.no !== v)); it.pick = 0; it.state = "done"; it.skip = false; renderId();
-  }
 });
-$("b-back2").onclick = () => show("s-review");
+$("b-back2").onclick = goBack;
 
 /* ---------- step 4: values ---------- */
 const bnum = (type, no) => type + ":" + no;
 $("b-values").onclick = async () => {
-  S.units = new Map();
+  const sig = unitSigNow();
+  if (S.units.size && S.unitSig === sig) { show("s-report"); renderReport(); return; }
+  S.units = new Map(); S.unitSig = sig;
   for (const it of S.items) {
     if (it.pick < 0 || it.skip) continue;
     const c = it.cands[it.pick], k = bnum(c.type, c.no);
-    if (!S.units.has(k)) S.units.set(k, { k, type: c.type, no: c.no, name: c.name, qty: 0, thumb: it.thumb, price: null, fig: null, rows: null, cat: null, st: "wait", err: "" });
+    if (!S.units.has(k)) S.units.set(k, { k, type: c.type, no: c.no, name: c.name, img: c.img, qty: 0, price: null, fig: null, rows: null, cat: null, st: "wait", err: "" });
     S.units.get(k).qty++;
   }
   show("s-report"); renderReport();
+  const units = S.units;
   try { S.cats = await getCats(); } catch (e) { S.cats = {}; log("cats failed " + e.message); }
-  await pool([...S.units.values()], 3, runUnit);
+  await pool([...units.values()], 3, runUnit);
   renderReport();
 };
 async function runUnit(u) {
@@ -601,9 +894,17 @@ async function figPrices(u) {
   sched();
   await pool([...new Set(need)], 4, async no => { try { S.fp.set(no, await price("MINIFIG", no)); } catch (e) { log("fig price " + no + " " + e.message); S.fp.set(no, { avg: 0, sold: 0, failed: true }); } sched(); });
 }
+/* opening a theme prices every minifig in it (up to CAP), so each tile has a value */
+const CAP = 60;
+async function loadTheme(r) {
+  const todo = r.figs.filter(f => !S.fp.has(f.no)).slice(0, CAP);
+  if (!todo.length) { r.sample = r.figs.filter(f => S.fp.has(f.no)); sched(); return; }
+  r.loading = true; sched();
+  await pool(todo, 4, async f => { try { S.fp.set(f.no, await price("MINIFIG", f.no)); } catch (e) { log("fig price " + f.no + " " + e.message); S.fp.set(f.no, { avg: 0, sold: 0, failed: true }); } sched(); });
+  r.loading = false; r.sample = r.figs.filter(f => S.fp.has(f.no)); sched();
+}
 let pend = 0;
 function sched() { if (pend) return; pend = setTimeout(() => { pend = 0; renderReport(); }, 150); }
-document.addEventListener("toggle", e => { const d = e.target; if (d.dataset && d.dataset.k) { if (d.open) S.open.add(d.dataset.k); else S.open.delete(d.dataset.k); } }, true);
 function setGroup(g) {
   S.group = g; $("g-root").classList.toggle("on", g === "root"); $("g-leaf").classList.toggle("on", g === "leaf");
   pool([...S.units.values()].filter(u => u.fig), 3, async u => { await figPrices(u); }).then(renderReport);
@@ -611,54 +912,87 @@ function setGroup(g) {
 }
 $("g-root").onclick = () => setGroup("root"); $("g-leaf").onclick = () => setGroup("leaf");
 const priceOf = no => S.fp.get(no);
+function tilesHtml(r) {
+  const list = r.figs.slice();
+  if (!r.loading) list.sort((a, b) => { const pa = priceOf(a.no), pb = priceOf(b.no); return ((pb && pb.avg) || -1) - ((pa && pa.avg) || -1); });
+  return '<div class="tiles">' + list.map(f => {
+    const q = priceOf(f.no), v = q ? (q.failed ? "error" : q.avg > 0 ? usd(q.avg) : "no sales") : r.loading ? '<span class="spin"></span>' : "not priced";
+    return '<div class="tile"><div class="ph"><img src="' + esc(blImg("MINIFIG", f.no)) + '" referrerpolicy="no-referrer" loading="lazy" alt=""></div><div class="tn">' + T(f.name) + '</div><div class="tv' + (q && q.avg > 0 ? "" : " mu") + '">' + v + "</div></div>";
+  }).join("") + "</div>" + (!r.loading && r.sample.length < r.count ? '<div class="mu" style="margin-bottom:8px">Priced ' + r.sample.length + " of " + r.count + " minifigs in this theme.</div>" : "");
+}
+function unitHtml(u) {
+  const p = u.price, det = S.det.has(u.k);
+  let h = '<div class="card ucard" data-u="' + esc(u.k) + '"><div class="uh"><div class="ph">' + pic(blImg(u.type, u.no), u.img) + (u.qty > 1 ? '<span class="qty">×' + u.qty + "</span>" : "") + '</div><div class="uv">';
+  if (u.st === "err") h += '<div class="err">' + esc(u.err) + "</div>";
+  else if (!p) h += '<span class="spin"></span>';
+  else h += p.sold ? '<div class="val">' + usd(p.avg) + "</div>" : '<div class="warn">No sales in the last 6 months</div>';
+  h += '</div><span class="more">' + (det ? "Hide ▴" : "Details ▾") + "</span></div>";
+  if (det) {
+    h += '<div class="det"><div><b>' + T(u.name) + '</b></div><div class="mu">' + (u.type === "PART" ? "Part " : "Minifig ") + esc(u.no) + (u.qty > 1 ? " · " + u.qty + " in your photo (" + usd((p && p.avg || 0) * u.qty) + " together)" : "") + "</div>" +
+      (p && p.sold ? '<div class="mu">Weighted by quantity ' + usd(p.qavg) + " · " + p.sold + " sold in " + p.lots + " lot" + (p.lots === 1 ? "" : "s") + "</div>" : "") +
+      '<div style="margin-top:6px"><a href="' + esc(blPage(u.type, u.no)) + '" target="_blank" rel="noopener">Open on BrickLink</a></div></div>';
+  }
+  if (u.type === "PART" && u.fig) {
+    const nf = u.fig.figs.length;
+    h += '<div class="mu" style="margin-top:8px">In <b>' + nf + "</b> minifig" + (nf === 1 ? "" : "s") + (u.fig.sets ? " and " + u.fig.sets + " set" + (u.fig.sets === 1 ? "" : "s") : "") + "</div>";
+    if (nf) {
+      h += '<div class="themes"><div class="hd"><span class="car"></span><span class="n">Theme</span><span class="c">Figs</span><span class="a">Avg value</span></div>';
+      let sampled = false;
+      (u.rows || []).forEach((r, ri) => {
+        const t = themeAvg(r, priceOf), key = u.k + "|" + S.group + "|" + r.name, open = S.open.has(key);
+        if (r.sample.length < r.count) sampled = true;
+        const cell = t.avg != null ? (r.sample.length < r.count ? "~" : "") + usd(t.avg) : !r.sample.length ? "—" : r.sample.some(f => !priceOf(f.no)) ? '<span class="spin"></span>' : "no sales";
+        h += '<div class="trow' + (open ? " open" : "") + '" data-u="' + esc(u.k) + '" data-r="' + ri + '"><span class="car">▶</span><span class="n">' + T(r.name) + '</span><span class="c">' + r.count + '</span><span class="a">' + cell + "</span></div>";
+        if (open) h += tilesHtml(r);
+      });
+      if (sampled) h += '<div class="mu" style="margin-top:6px">~ = average of a sample (up to ' + CFG.per + " per theme, " + CFG.max + " per part). — = not priced yet. Tap a theme to see and price all its minifigs.</div>";
+      h += "</div>";
+    }
+  } else if (u.type === "MINIFIG" && u.cat) {
+    h += '<div class="mu" style="margin-top:8px">Theme: ' + T(themeName(S.cats || {}, u.cat, S.group)) + "</div>";
+  }
+  return h + "</div>";
+}
 function renderReport() {
   const us = [...S.units.values()];
   let total = 0, pieces = 0, unpriced = 0, busy = 0;
   for (const u of us) { pieces += u.qty; if (u.price && u.price.avg > 0) total += u.price.avg * u.qty; else if (u.st !== "wait" && u.st !== "busy") unpriced++; if (u.st === "wait" || u.st === "busy") busy++; }
-  $("sum").innerHTML = '<div class="mu">Total value of the identified pieces (BrickLink, used, 6-month sold average)</div><div class="val">' + usd(total) + "</div>" +
-    '<div class="mu">' + us.length + " different part" + (us.length === 1 ? "" : "s") + " · " + pieces + " piece" + (pieces === 1 ? "" : "s") + (unpriced ? " · " + unpriced + " with no recent sales" : "") + (busy ? ' · <span class="spin"></span> working on ' + busy : "") + " · " + blCalls + " BrickLink calls this session</div>";
+  $("sum").innerHTML = '<div class="mu">Total value · BrickLink used, 6-month sold average</div><div class="val">' + usd(total) + "</div>" +
+    '<div class="mu">' + us.length + " different part" + (us.length === 1 ? "" : "s") + " · " + pieces + " piece" + (pieces === 1 ? "" : "s") + (unpriced ? " · " + unpriced + " with no recent sales" : "") + (busy ? ' · <span class="spin"></span> working on ' + busy : "") + " · " + blCalls + " BrickLink calls so far</div>";
   us.sort((a, b) => ((b.price ? b.price.avg : -1) - (a.price ? a.price.avg : -1)));
-  $("rep").innerHTML = us.map(u => {
-    const p = u.price, img = "https://img.bricklink.com/ItemImage/" + (u.type === "PART" ? "PN" : "MN") + "/0/" + encodeURIComponent(u.no) + ".png";
-    let h = '<div class="card"><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><img class="thumb" src="' + img + '" onerror="this.onerror=null;this.src=\'' + u.thumb + '\'" alt=""><div style="flex:1;min-width:0">' +
-      '<div class="mu">' + (u.type === "PART" ? "Part #" : "Minifig ") + esc(u.no) + (u.qty > 1 ? " · " + u.qty + " pieces" : "") + "</div><div><b>" + esc(u.name) + "</b></div>";
-    if (u.st === "err") h += '<div class="err">' + esc(u.err) + "</div>";
-    else if (!p) h += '<div class="mu"><span class="spin"></span> Looking up…</div>';
-    else h += p.sold ? '<div class="val">' + usd(p.avg) + '</div><div class="mu">weighted by quantity ' + usd(p.qavg) + " · " + p.sold + " sold in " + p.lots + " lot" + (p.lots === 1 ? "" : "s") + "</div>" : '<div class="warn">No sales in the last 6 months</div>';
-    h += "</div></div>";
-    if (u.type === "PART" && u.fig) {
-      const nf = u.fig.figs.length;
-      h += '<div class="mu" style="margin-top:8px">In <b>' + nf + "</b> minifig" + (nf === 1 ? "" : "s") + (u.fig.sets ? " and " + u.fig.sets + " set" + (u.fig.sets === 1 ? "" : "s") : "") + "</div>";
-      if (nf) {
-        h += '<div class="hd"><span class="n">Theme</span><span class="c">Figs</span><span class="a">Avg value</span></div>';
-        let sampled = false;
-        for (const r of u.rows || []) {
-          const t = themeAvg(r, priceOf), key = u.k + "|" + S.group + "|" + r.name;
-          if (r.sample.length < r.count) sampled = true;
-          h += '<details class="t" data-k="' + esc(key) + '"' + (S.open.has(key) ? " open" : "") + "><summary><span class=\"n\">" + esc(r.name) + '</span><span class="c">' + r.count + '</span><span class="a">' + (t.avg != null ? (r.sample.length < r.count ? "~" : "") + usd(t.avg) : !r.sample.length ? "—" : r.sample.some(f => !priceOf(f.no)) ? '<span class="spin"></span>' : "no sales") + "</span></summary><div class=\"figs\">" +
-            r.figs.map(f => { const q = priceOf(f.no); return '<div><span class="f">' + esc(f.name) + " (" + esc(f.no) + ")</span><span>" + (q ? (q.failed ? "error" : q.avg > 0 ? usd(q.avg) : "no sales") : r.sample.includes(f) ? "…" : "") + "</span></div>"; }).join("") + "</div></details>";
-        }
-        if (sampled) h += '<div class="mu" style="margin-top:6px">~ = average of a sample (up to ' + CFG.per + " per theme, " + CFG.max + " per part). Themes with — were not priced to save BrickLink calls. Change the limits in ⚙︎.</div>";
-      }
-    } else if (u.type === "MINIFIG" && u.cat) {
-      h += '<div class="mu" style="margin-top:8px">Theme: ' + esc(themeName(S.cats || {}, u.cat, S.group)) + "</div>";
-    }
-    return h + "</div>";
-  }).join("");
+  $("rep").innerHTML = us.map(unitHtml).join("");
+  paintHeader();
 }
+/* one click handler: theme row opens its tiles; anywhere else on the card opens the details */
+$("rep").addEventListener("click", e => {
+  if (e.target.closest("a")) return;
+  const tr = e.target.closest(".trow");
+  if (tr) {
+    const u = S.units.get(tr.dataset.u), r = u && u.rows && u.rows[+tr.dataset.r]; if (!r) return;
+    const key = u.k + "|" + S.group + "|" + r.name;
+    if (S.open.has(key)) S.open.delete(key); else { S.open.add(key); loadTheme(r); }
+    renderReport(); return;
+  }
+  if (e.target.closest(".themes") || e.target.closest(".det")) return;
+  const card = e.target.closest(".ucard"); if (!card) return;
+  const k = card.dataset.u; if (S.det.has(k)) S.det.delete(k); else S.det.add(k);
+  renderReport();
+});
 $("b-copy").onclick = async () => {
   const L = [];
   for (const u of S.units.values()) {
-    L.push((u.type === "PART" ? "Part " : "Minifig ") + u.no + " " + u.name + " x" + u.qty + ": " + (u.price && u.price.sold ? usd(u.price.avg) : "no recent sales"));
-    if (u.rows) for (const r of u.rows) { const t = themeAvg(r, priceOf); L.push("   " + r.name + ": " + r.count + " figs" + (t.avg != null ? ", avg " + usd(t.avg) : "")); }
+    L.push((u.type === "PART" ? "Part " : "Minifig ") + u.no + " " + dec(u.name) + " x" + u.qty + ": " + (u.price && u.price.sold ? usd(u.price.avg) : "no recent sales"));
+    if (u.rows) for (const r of u.rows) { const t = themeAvg(r, priceOf); L.push("   " + dec(r.name) + ": " + r.count + " figs" + (t.avg != null ? ", avg " + usd(t.avg) : "")); }
   }
   try { await navigator.clipboard.writeText(L.join("\n")); $("b-copy").textContent = "Copied"; } catch (e) { $("b-copy").textContent = "Copy failed"; }
   setTimeout(() => $("b-copy").textContent = "Copy report", 1500);
 };
-$("b-new").onclick = () => { show("s-photo"); };
+$("b-back3").onclick = goBack;
+$("b-new").onclick = () => show("s-photo");
 
 if (!CFG.key) $("needset").classList.remove("hide");
-show("s-photo");
+try { history.replaceState({ s: "s-photo", i: 0 }, ""); } catch (e) {}
+show("s-photo", true);
 </script>
 </body>
 </html>
