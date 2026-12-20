@@ -1061,14 +1061,14 @@ function valHtml(u) {
 function detHtml(u) {
   const p = u.price;
   return '<div class="det"><div><b>' + T(u.name) + '</b></div><div class="mu">' + (u.type === "PART" ? "Part " : "Minifig ") + esc(u.no) + (u.color ? " · " + T(u.color.name) : "") + (u.qty > 1 ? " · " + u.qty + " in your photo (" + usd((p && p.avg || 0) * u.qty) + " together)" : "") + "</div>" +
-    (p && p.sold ? '<div class="mu">Weighted by quantity ' + usd(p.qavg) + " · " + p.sold + " sold in " + p.lots + " lot" + (p.lots === 1 ? "" : "s") + "</div>" : "") +
+    (p && p.sold ? '<div class="mu">' + p.sold + " sold in " + p.lots + " lot" + (p.lots === 1 ? "" : "s") + "</div>" : "") +
     '<div style="margin-top:6px"><a href="' + esc(blPage(u.type, u.no)) + '" target="_blank" rel="noopener">Open on BrickLink</a></div></div>';
 }
 const qtyBadge = u => u.qty > 1 ? '<span class="qty">×' + u.qty + "</span>" : "";
 /* a full minifigure: a small uniform tile */
 function miniHtml(u) {
   let th = "";
-  if (u.cat) { const root = themeName(S.cats || {}, u.cat, "root"), leaf = themeName(S.cats || {}, u.cat, "leaf"); th = root === leaf ? root : root + " · " + leaf; }
+  if (u.cat) { const root = themeName(S.cats || {}, u.cat, "root"), leaf = themeName(S.cats || {}, u.cat, "leaf"); th = root === leaf ? root : root + ": " + leaf.replace(new RegExp("^" + root.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*:?\\s*", "i"), ""); }
   return '<div class="card ucard mcard" data-u="' + esc(u.k) + '"><div class="ph">' + pic(blImg("MINIFIG", u.no), [u.img]) + qtyBadge(u) + '</div><div class="mv">' + valHtml(u) + "</div>" +
     (th ? '<div class="mth" title="' + T(th) + '">' + T(th) + "</div>" : "") + (S.det.has(u.k) ? detHtml(u) : "") + "</div>";
 }
@@ -1083,7 +1083,7 @@ function unitHtml(u) {
     h += '<div class="mu" style="margin-top:8px">In <b>' + nf + "</b> minifig" + (nf === 1 ? "" : "s") + (u.fig.sets ? " and " + u.fig.sets + " set" + (u.fig.sets === 1 ? "" : "s") : "") + "</div>";
     const fl = tenFlags(u.fig.figs, priceOf, u.pricing || u.checking);
     const cell = v => fl.busy ? '<span class="spin"></span>' : v === "Yes" ? '<b class="ok">Yes</b>' : v === "No" ? "<b>No</b>" : '<span class="mu">—</span>';
-    h += '<div class="flags"><div><span>Appears in a minifigure worth $10 or more</span>' + cell(fl.over) + "</div><div><span>Appears in a minifigure worth less than $10</span>" + cell(fl.under) + "</div>";
+    h += '<div class="flags"><div><span>In fig &gt; $10</span>' + cell(fl.over) + "</div><div><span>In fig &lt; $10</span>" + cell(fl.under) + "</div>";
     if (!fl.complete) {
       if (u.checking) h += '<div class="mu fnote"><span class="spin"></span> Checking ' + u.done + " of " + u.todo + "…</div>";
       else if (!u.pricing) h += '<div class="mu fnote">Checked ' + fl.checked + " of " + fl.total + ' minifigs. <button class="btn sm" data-act="checkall" data-u="' + esc(u.k) + '">Check remaining ' + (fl.total - fl.checked) + "</button></div>";
@@ -1138,7 +1138,7 @@ $("b-copy").onclick = async () => {
   const L = [];
   for (const u of S.units.values()) {
     L.push((u.type === "PART" ? "Part " : "Minifig ") + u.no + (u.color ? " (" + dec(u.color.name) + ")" : "") + " " + dec(u.name) + " x" + u.qty + ": " + (u.price && u.price.sold ? usd(u.price.avg) : "no recent sales"));
-    if (u.fig) { const fl = tenFlags(u.fig.figs, priceOf, false); L.push("   $10 or more: " + fl.over + " · under $10: " + fl.under + (fl.complete ? "" : " (checked " + fl.checked + " of " + fl.total + ")")); }
+    if (u.fig) { const fl = tenFlags(u.fig.figs, priceOf, false); L.push("   In fig > $10: " + fl.over + " · In fig < $10: " + fl.under + (fl.complete ? "" : " (checked " + fl.checked + " of " + fl.total + ")")); }
     if (u.rows) for (const r of u.rows) { const t = themeAvg(r, priceOf); L.push("   " + dec(r.name) + ": " + r.count + " figs" + (t.avg != null ? ", avg " + usd(t.avg) : "")); }
   }
   try { await navigator.clipboard.writeText(L.join("\n")); $("b-copy").textContent = "Copied"; } catch (e) { $("b-copy").textContent = "Copy failed"; }
