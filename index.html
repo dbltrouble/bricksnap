@@ -141,7 +141,7 @@ label{display:block;margin:12px 0 4px;color:var(--mu);font-size:13px}
 .mcard .val{font-size:22px}
 .mth{font-size:12px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
 .flags{margin-top:8px;font-size:13px;cursor:default}
-.flags>div:not(.fnote){display:flex;justify-content:space-between;gap:10px;padding:3px 0;color:var(--mu)}
+.flags>div:not(.fnote){display:flex;justify-content:flex-start;gap:8px;padding:3px 0;color:var(--mu)}
 .flags b{color:var(--tx)}.flags b.ok{color:var(--ok)}
 .fnote{margin-top:4px}
 .ucard{cursor:pointer}
@@ -163,8 +163,10 @@ label{display:block;margin:12px 0 4px;color:var(--mu);font-size:13px}
 .trow .car{color:var(--mu);font-size:10px;transition:transform .15s}
 .trow.open .car{transform:rotate(90deg)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(94px,1fr));gap:8px;padding:2px 0 10px}
-.tile{display:block;background:var(--p2);border-radius:10px;padding:6px;text-align:center;min-width:0;color:inherit;text-decoration:none}
+.tile{display:block;background:#2e3442;border-radius:10px;padding:6px;text-align:center;min-width:0;color:inherit;text-decoration:none}
 .tile .ph{border-radius:8px}
+@media (max-width:599px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tile .tn,.tile .tv.mu{color:#b9c0ce}
 .tn{font-size:11px;line-height:1.25;margin-top:5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--mu);min-height:2.5em}
 .tv{font-weight:700;font-size:14px;margin-top:2px}
 .tv.mu{font-weight:400;font-size:12px}
