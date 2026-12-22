@@ -200,7 +200,7 @@ label{display:block;margin:12px 0 4px;color:var(--mu);font-size:13px}
   <div class="rv">
     <div class="rv-tools">
       <div class="tg">
-        <button class="btn sm" id="m-area">Set tray area</button>
+        <button class="btn sm" id="m-area">Set target area</button>
         <button class="btn sm" id="m-select">Select</button>
         <button class="btn sm" id="m-draw">Draw box</button>
         <button class="btn sm" id="m-split">Split</button>
@@ -208,6 +208,7 @@ label{display:block;margin:12px 0 4px;color:var(--mu);font-size:13px}
       <div class="tg">
         <button class="btn sm del" id="b-del" disabled>Delete</button>
         <button class="btn sm act" id="b-merge" disabled>Merge</button>
+        <button class="btn sm del" id="b-delall" disabled>Delete all boxes</button>
       </div>
     </div>
     <div class="rv-hint"><div><b id="hint-t"></b> <span id="hint"></span></div><div id="notes" class="mu warn note"></div></div>
@@ -1245,7 +1246,7 @@ cv.addEventListener("pointerup", e => {
   const d = S.drag; S.drag = null; if (!d) return;
   const p = pt(e); d.x1 = p.x; d.y1 = p.y;
   const r = nrect(d), es = ES();
-  if (S.mode === "area" && d.moved && r.w > 20 && r.h > 20) { S.area = r; findPieces(wantN()); }
+  if (S.mode === "area" && d.moved && r.w > 20 && r.h > 20) { setTarget(r); return; }
   else if (S.mode === "draw" && d.moved && r.w * es > 12 && r.h * es > 12) { addDrawn(r); }
   else if (S.mode === "split" && d.moved && Math.hypot(d.x1 - d.x0, d.y1 - d.y0) * es > 20) doSplit(d);
   else if (S.mode === "select" && !d.moved) {
@@ -1264,7 +1265,7 @@ function setMode(m) {
   setHint(); draw();
 }
 const HINTS = {
-  area: ["Set tray area", "Drag a box around just the tray or table, so keyboards, edges and glare are ignored."],
+  area: ["Set target area", "Drag a box around the part of the photo with your pieces. They are found automatically and everything outside is ignored."],
   select: ["Select", "Tap boxes to select them (tap again to unselect). Delete removes boxes on the background or an edge. Merge joins two or more boxes into one piece."],
   draw: ["Draw box", "Drag a rough box around a missed piece. It snaps tightly to the piece."],
   split: ["Split", "Drag a line across the gap between two pieces that share one box."]
@@ -1276,6 +1277,7 @@ function flash(t) {
 }
 for (const k in MODES) $(MODES[k]).onclick = () => setMode(k);
 $("b-del").onclick = () => { S.boxes = S.boxes.filter(b => !b.sel); draw(); updCount(); };
+$("b-delall").onclick = () => { S.boxes = []; S.split = 0; setHint(); draw(); updCount(); };
 $("b-merge").onclick = () => {
   const sel = S.boxes.filter(b => b.sel); if (sel.length < 2) return;
   const x0 = Math.min(...sel.map(b => b.x)), y0 = Math.min(...sel.map(b => b.y)), x1 = Math.max(...sel.map(b => b.x + b.w)), y1 = Math.max(...sel.map(b => b.y + b.h));
@@ -1318,6 +1320,18 @@ function findPieces(N) {
   setMode("select"); updCount();
   if (msg) flash(msg);
 }
+/* a new target area: clear the old boxes, show progress, find pieces inside it, say what happened */
+function setTarget(r) {
+  S.area = r; S.boxes = []; S.split = 0; draw(); updCount();
+  flash("Finding pieces inside your target area…");
+  busyRun(() => {
+    try {
+      findPieces(wantN());
+      const n = S.boxes.length;
+      if (!S.tuneMsg) flash(n ? "Found " + n + " piece" + (n === 1 ? "" : "s") + " inside your target area." : "No pieces found in that area. Drag a bigger one, or use Draw box.");
+    } catch (e) { log("target " + e.message); setMode("area"); flash("Couldn't search that area (" + e.message + "). Try a slightly bigger box."); }
+  });
+}
 function addDrawn(r) {
   const W = S.work;
   if ($("snap").checked && W) {
@@ -1354,7 +1368,7 @@ function updCount() {
   $("count").textContent = (n ? n + " piece" + (n === 1 ? "" : "s") : "No pieces") + (sel ? " · " + sel + " selected" : "");
   $("b-del").disabled = !sel; $("b-del").textContent = sel ? "Delete (" + sel + ")" : "Delete";
   $("b-merge").disabled = sel < 2; $("b-merge").textContent = sel > 1 ? "Merge (" + sel + ")" : "Merge";
-  $("b-ident").disabled = !n;
+  $("b-ident").disabled = !n; $("b-delall").disabled = !n;
   const notes = [], big = bigBoxes();
   if (S.split) notes.push("Pulled " + S.split + " touching group" + (S.split === 1 ? "" : "s") + " apart automatically.");
   if (big.length) notes.push("Box" + (big.length > 1 ? "es " : " ") + big.join(", ") + (big.length > 1 ? " may each hold" : " may hold") + " more than one piece. Use Split to cut " + (big.length > 1 ? "them" : "it") + " apart.");
@@ -1656,7 +1670,7 @@ function renderReport() {
   $("sec-m").classList.toggle("hide", !ms.length); $("cnt-m").textContent = cnt(fm, ms); $("rep-m").innerHTML = fm.length ? fm.map(miniHtml).join("") : (ms.length ? none : "");
   $("sec-p").classList.toggle("hide", !ps.length); $("cnt-p").textContent = cnt(fp, ps); $("rep-p").innerHTML = fp.length ? fp.map(unitHtml).join("") : (ps.length ? none : "");
   paintHeader();
-  if (POPS.length && /^(unit|fig)$/.test(POPS[POPS.length - 1].kind)) renderPop();
+  if (POPS.length && /^(unit|fig|usedin)$/.test(POPS[POPS.length - 1].kind)) renderPop();
 }
 $("filt").addEventListener("click", e => {
   const b = e.target.closest(".chip"); if (!b) return;
@@ -1699,6 +1713,7 @@ $("b-new").onclick = () => show("s-photo");
 const POPS = [], PARTS = new Map();
 const bigSrc = s => String(s).replace("/ItemImage/PN/", "/ItemImage/PL/").replace("/ItemImage/MN/", "/ItemImage/ML/");
 function openPop(p) {
+  const c = $("pop").querySelector(".popcard"); if (c && POPS.length) POPS[POPS.length - 1].top = c.scrollTop;
   POPS.push(p); p.h = false;
   try { const st = history.state || {}; history.pushState({ s: cur, i: st.i || 0, pop: POPS.length }, ""); p.h = true; } catch (e) {}
   renderPop();
@@ -1713,7 +1728,7 @@ const popOpenBtn = (no, type) => '<a class="btn" href="' + esc(blPage(type, no))
 function popBody(p) {
   if (p.kind === "img") {
     return popHead(p.title) + '<div class="ph popimg" data-pa="close" title="Tap to close">' + pic(bigSrc(p.src), [p.src].concat(p.fbs || [])) + "</div>" +
-      '<div class="popinfo"><div class="mu">' + esc(p.sub || "") + "</div>" + (p.link ? '<div class="popbtns"><a class="btn" href="' + esc(p.link) + '" target="_blank" rel="noopener">Open on BrickLink</a></div>' : "") + "</div>";
+      '<div class="popinfo"><div class="mu">' + esc(p.sub || "") + "</div>" + (p.link ? '<div class="popbtns">' + (p.part ? '<button class="btn" data-pa="usedin">See minifigures</button>' : "") + '<a class="btn" href="' + esc(p.link) + '" target="_blank" rel="noopener">Open on BrickLink</a></div>' : "") + "</div>";
   }
   if (p.kind === "unit") {
     const u = S.units.get(p.k); if (!u) return popHead("Not available") + '<div class="mu">This item is no longer in the results.</div>';
@@ -1743,14 +1758,43 @@ function popBody(p) {
     h += '<div class="mu" style="margin-bottom:6px">Tap a picture to enlarge it.</div>';
     return h + e.rows.map((r, ix) => '<div class="prow"><button class="pb" data-pa="img" data-ix="' + ix + '" aria-label="Enlarge"><div class="ph">' + pic(blImgC(r.type, r.no, r.cid), r.cid ? [blImg(r.type, r.no)] : []) + '</div></button><div class="pi"><b>' + T(r.name) + '</b><div class="mu">' + (r.type === "PART" ? "Part " : r.type + " ") + esc(r.no) + (r.cname ? " · " + T(r.cname) : "") + (r.qty > 1 ? " · ×" + r.qty : "") + "</div></div></div>").join("");
   }
+  if (p.kind === "usedin") {
+    let h = popHead("Minifigures with " + p.name) + (p.cname ? '<div class="mu" style="margin-bottom:6px">In ' + T(p.cname) + "</div>" : "");
+    if (p.st === "load") return h + '<div class="mu"><span class="spin"></span> Looking up minifigures…</div>';
+    if (p.st === "err") return h + '<div class="err">' + esc(p.err) + '</div><button class="btn" data-pa="retryused" style="margin-top:10px;width:100%">Try again</button>';
+    if (!p.total) return h + '<div class="mu">BrickLink lists no minifigures with this part' + (p.cname ? " in this color" : "") + ".</div>";
+    h += '<div class="mu" style="margin-bottom:6px">' + p.total + " minifig" + (p.total === 1 ? "" : "s") + ". Tap a theme, then a minifig.</div>" +
+      '<div class="themes"><div class="hd"><span class="car"></span><span class="n">Theme</span><span class="c">Figs</span><span class="a">Avg value</span></div>';
+    p.rows.forEach((r, ri) => {
+      const t = themeAvg(r, priceOf), open = p.open.has(r.name);
+      const v = t.avg != null ? (r.sample.length < r.count ? "~" : "") + usd(t.avg) : !r.sample.length ? "—" : r.sample.some(f => !priceOf(f.no)) ? '<span class="spin"></span>' : "no sales";
+      h += '<div class="trow' + (open ? " open" : "") + '" data-pa="theme" data-r="' + ri + '"><span class="car">▶</span><span class="n">' + T(r.name) + '</span><span class="c">' + r.count + '</span><span class="a">' + v + "</span></div>";
+      if (open) h += tilesHtml(r);
+    });
+    return h + "</div>";
+  }
   return "";
 }
+/* every minifig a part (in one color) appears in, grouped by theme; prices are fetched per theme as it is opened */
+async function loadUsedIn(p) {
+  p.st = "load";
+  try {
+    if (!S.cats) { try { S.cats = await getCats(); } catch (e) { S.cats = {}; log("cats failed " + e.message); } }
+    const d = await figsFor(p.no, p.cid);
+    p.rows = groupThemes(d.figs, S.cats, "root"); p.total = d.figs.length; p.open = new Set();
+    for (const r of p.rows) r.sample = r.figs.filter(f => S.fp.has(f.no));
+    p.st = "ok";
+    if (p.total <= 12) for (const r of p.rows) { p.open.add(r.name); loadTheme(r); }
+  } catch (e) { log("used in " + p.no + " " + e.message); p.st = "err"; p.err = e.message; }
+  if (POPS[POPS.length - 1] === p) renderPop();
+}
 function renderPop() {
-  const el = $("pop"), p = POPS[POPS.length - 1], old = el.querySelector(".popcard"), top = old ? old.scrollTop : 0;
-  if (!p) { el.classList.add("hide"); el.innerHTML = ""; document.body.classList.remove("pop-on"); return; }
+  const el = $("pop"), p = POPS[POPS.length - 1], old = el.querySelector(".popcard"), top = old && el._p === p ? old.scrollTop : (p && p.top) || 0;
+  if (!p) { el.classList.add("hide"); el.innerHTML = ""; el._p = null; document.body.classList.remove("pop-on"); return; }
   document.body.classList.add("pop-on"); el.classList.remove("hide");
   el.innerHTML = '<div class="popcard" role="dialog" aria-modal="true">' + popBody(p) + "</div>";
-  const c = el.querySelector(".popcard"); if (c && old) c.scrollTop = top;
+  const c = el.querySelector(".popcard"); if (c) c.scrollTop = top;
+  el._p = p;
 }
 function loadParts(no) {
   const e = { st: "load" }; PARTS.set(no, e);
@@ -1780,15 +1824,25 @@ function loadParts(no) {
 }
 $("pop").addEventListener("click", e => {
   if (e.target.id === "pop") { closePop(); return; }
+  const tl = e.target.closest("a.tile");
+  if (tl) {
+    e.preventDefault(); openPop({ kind: "fig", no: tl.dataset.no, name: tl.dataset.name });
+    if (!S.fp.has(tl.dataset.no)) priceFig(tl.dataset.no);
+    return;
+  }
   const b = e.target.closest("[data-pa]"); if (!b || e.target.closest("a")) return;
   const a = b.dataset.pa, p = POPS[POPS.length - 1]; if (!p) return;
   if (a === "close") closePop();
   else if (a === "parts") { const u = p.kind === "unit" ? S.units.get(p.k) : p; if (!u) return; const old = PARTS.get(u.no); if (!old || old.st === "err") loadParts(u.no); openPop({ kind: "parts", no: u.no, name: u.name }); }
   else if (a === "retryparts") { loadParts(p.no); renderPop(); }
+  else if (a === "usedin") { const q = Object.assign({ kind: "usedin", st: "load" }, p.part); openPop(q); loadUsedIn(q); }
+  else if (a === "retryused") { loadUsedIn(p); renderPop(); }
+  else if (a === "theme") { const r = p.rows[+b.dataset.r]; if (p.open.has(r.name)) p.open.delete(r.name); else { p.open.add(r.name); loadTheme(r); } renderPop(); }
   else if (a === "img") {
     const e2 = PARTS.get(p.no), r = e2 && e2.rows && e2.rows[+b.dataset.ix]; if (!r) return;
     openPop({ kind: "img", title: dec(r.name), src: blImgC(r.type, r.no, r.cid), fbs: r.cid ? [blImg(r.type, r.no)] : [],
-      sub: (r.type === "PART" ? "Part " : r.type + " ") + r.no + (r.cname ? " · " + dec(r.cname) : "") + (r.qty > 1 ? " · ×" + r.qty + " in this minifig" : ""), link: blPage(r.type === "MINIFIG" ? "MINIFIG" : "PART", r.no) });
+      sub: (r.type === "PART" ? "Part " : r.type + " ") + r.no + (r.cname ? " · " + dec(r.cname) : "") + (r.qty > 1 ? " · ×" + r.qty + " in this minifig" : ""), link: blPage(r.type === "MINIFIG" ? "MINIFIG" : "PART", r.no),
+      part: r.type === "PART" ? { no: r.no, cid: r.cid, name: dec(r.name), cname: r.cname ? dec(r.cname) : "" } : null });
   }
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && POPS.length) closePop(); });
