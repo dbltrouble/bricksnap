@@ -43,6 +43,7 @@ body.rv-on main{padding-bottom:0}
 .btn.act{background:transparent;border-color:var(--ac);color:var(--ac)}
 .btn.del:disabled,.btn.act:disabled{opacity:.35;border-style:dashed;border-color:var(--bd);color:var(--mu)}
 .zoomable{cursor:zoom-in}
+.lvl{display:flex;justify-content:space-between;font-size:12px;color:var(--mu);margin:-2px 0 8px}
 body.pop-on{overflow:hidden}
 #pop{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom))}
 .popcard{width:100%;max-width:520px;max-height:100%;overflow:auto;background:var(--p);border:1px solid var(--bd);border-radius:16px;padding:12px 14px 14px;box-shadow:0 12px 48px rgba(0,0,0,.7)}
@@ -213,8 +214,9 @@ label{display:block;margin:12px 0 4px;color:var(--mu);font-size:13px}
     <div class="rv-stage" id="stage"><canvas id="cv"></canvas><div class="zbar"><button id="z-out" aria-label="Zoom out">−</button><button id="z-in" aria-label="Zoom in">+</button><button id="z-fit" class="fit" aria-label="Fit photo">Fit</button></div></div>
     <details class="rv-ctl" id="ctl">
       <summary>Detection settings <span class="mu" id="ctl-s"></span></summary>
-      <label>Sensitivity <span id="thrv"></span> (lower finds more, higher ignores faint things)</label>
-      <input type="range" id="thr" min="12" max="90" value="38" style="width:100%">
+      <label>Box detail <span id="thrv"></span></label>
+      <input type="range" id="thr" min="1" max="9" step="1" value="5" style="width:100%">
+      <div class="lvl"><span>Fewer, bigger boxes</span><span>More, smaller boxes</span></div>
       <label>How many pieces are in the photo? <span class="mu">(optional. The app tries its settings until it finds exactly that many)</span></label>
       <div class="row"><input type="number" id="npc" min="1" max="99" placeholder="auto" inputmode="numeric" style="width:90px"><button class="btn sm" id="b-tune">Find this many</button></div>
       <label class="chk"><input type="checkbox" id="snap" checked> Snap drawn boxes tightly to the piece</label>
@@ -363,6 +365,7 @@ function bgModel(d, w, area, k) {
 // distance (in slider units) of the pixel at data index i from the nearest background look
 function fgDist(model, d, i, tmp, x, y) {
   labOf(d[i], d[i + 1], d[i + 2], tmp, 0);
+  if (model.v === 3) { const l = tmp[0], a = tmp[1], b = tmp[2]; return dist3(model, l, a, b, x, y, tmp) / SC; }
   let msk = 255;
   if (model.masks) { const gx = Math.min(model.gw - 1, Math.max(0, ((x - model.ox) / model.bs) | 0)), gy = Math.min(model.gh - 1, Math.max(0, ((y - model.oy) / model.bs) | 0)); msk = model.masks[gy * model.gw + gx]; }
   let m = 1e30; for (let c = 0; c < model.cl.length; c++) { if (!(msk & (1 << c))) continue; const q = model.cl[c], a = (tmp[0] - q[0]) * WL, b = tmp[1] - q[1], e = tmp[2] - q[2], v = a * a + b * b + e * e; if (v < m) m = v; }
@@ -719,6 +722,226 @@ function ringBg(d, w, h) {
   const med = a => { a.sort((p, q) => p - q); return a[a.length >> 1]; };
   return [med(R), med(G), med(B)];
 }
+
+/* ---------- detector v3: plain-surface background + outlines ---------- */
+// square-window dilate/erode of radius r in two passes (fast for any r)
+function morphR(m, w, h, r, dil) {
+  if (r <= 0) return m.slice();
+  const t = new Uint8Array(w * h), o = new Uint8Array(w * h), k = 2 * r + 1;
+  for (let y = 0; y < h; y++) { const row = y * w; let c = 0;
+    for (let x = -r; x < w + r; x++) { const xi = x + r; if (xi < w && m[row + xi]) c++; const xo = x - r - 1; if (xo >= 0 && m[row + xo]) c--; if (x >= 0 && x < w) { const lo = Math.max(0, x - r), hi = Math.min(w - 1, x + r); t[row + x] = dil ? (c > 0 ? 1 : 0) : (c === hi - lo + 1 && x - r >= 0 && x + r < w ? 1 : 0); } } }
+  for (let x = 0; x < w; x++) { let c = 0;
+    for (let y = -r; y < h + r; y++) { const yi = y + r; if (yi < h && t[yi * w + x]) c++; const yo = y - r - 1; if (yo >= 0 && t[yo * w + x]) c--; if (y >= 0 && y < h) { const lo = Math.max(0, y - r), hi = Math.min(h - 1, y + r); o[y * w + x] = dil ? (c > 0 ? 1 : 0) : (c === hi - lo + 1 && y - r >= 0 && y + r < h ? 1 : 0); } } }
+  return o;
+}
+
+function lab3(d, w, ax, ay, aw, ah) {
+  const L = new Float32Array(aw * ah * 3), t = new Float32Array(3);
+  for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) { const i = ((y + ay) * w + x + ax) * 4, o = (y * aw + x) * 3; labOf(d[i], d[i + 1], d[i + 2], t, 0); L[o] = t[0]; L[o + 1] = t[1]; L[o + 2] = t[2]; }
+  return L;
+}
+const dw = (a, b, c, q) => { const x = (a - q[0]) * WL, y = b - q[1], z = c - q[2]; return Math.sqrt(x * x + y * y + z * z); };
+function bgModel3(d, w, area) {
+  const ax = Math.max(0, Math.floor(area.x)), ay = Math.max(0, Math.floor(area.y)), aw = Math.floor(area.w), ah = Math.floor(area.h);
+  const L = lab3(d, w, ax, ay, aw, ah);
+  // 1. the surface: the looks that dominate the outer ring of the area
+  const t = Math.max(3, Math.round(0.035 * Math.min(aw, ah))), R = [];
+  for (let y = 0; y < ah; y += 2) for (let x = 0; x < aw; x += 2) if (x < t || y < t || x >= aw - t || y >= ah - t) { const o = (y * aw + x) * 3; R.push([L[o], L[o + 1], L[o + 2]]); }
+  const rnd = rng(11), K = 4, C = [];
+  C.push(R[(rnd() * R.length) | 0].slice());
+  while (C.length < K) { let best = null, bd = -1; for (let s = 0; s < 60; s++) { const p = R[(rnd() * R.length) | 0]; let m = 1e9; for (const c of C) m = Math.min(m, dw(p[0], p[1], p[2], c)); if (m > bd) { bd = m; best = p; } } C.push(best.slice()); }
+  const cnt = new Array(K).fill(0);
+  for (let it = 0; it < 10; it++) {
+    const S = C.map(() => [0, 0, 0, 0]);
+    for (const p of R) { let bi = 0, bd = 1e9; for (let c = 0; c < K; c++) { const v = dw(p[0], p[1], p[2], C[c]); if (v < bd) { bd = v; bi = c; } } const s = S[bi]; s[0] += p[0]; s[1] += p[1]; s[2] += p[2]; s[3]++; }
+    S.forEach((s, c) => { cnt[c] = s[3]; if (s[3]) C[c] = [s[0] / s[3], s[1] / s[3], s[2] / s[3]]; });
+  }
+  const G = C.filter((c, i) => cnt[i] >= 0.12 * R.length);
+  // 2. the surface's own shading: average surface colour in coarse cells, filled in under pieces from the cells around them
+  const cs = Math.max(8, Math.round(Math.max(aw, ah) / 36)), gw = Math.ceil(aw / cs), gh = Math.ceil(ah / cs);
+  const acc = new Float64Array(gw * gh * 4), D0 = new Float32Array(aw * ah);
+  for (let p = 0; p < aw * ah; p++) { const o = p * 3; let m = 1e9; for (const c of G) m = Math.min(m, dw(L[o], L[o + 1], L[o + 2], c)); D0[p] = m; }
+  const T0 = 9;
+  for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) { const p = y * aw + x; if (D0[p] > T0) continue; const g = (((y / cs) | 0) * gw + ((x / cs) | 0)) * 4, o = p * 3; acc[g] += L[o]; acc[g + 1] += L[o + 1]; acc[g + 2] += L[o + 2]; acc[g + 3]++; }
+  let cells = new Float32Array(gw * gh * 3), ok = new Uint8Array(gw * gh);
+  for (let g = 0; g < gw * gh; g++) { const n = acc[g * 4 + 3]; if (n >= 0.3 * cs * cs) { ok[g] = 1; cells[g * 3] = acc[g * 4] / n; cells[g * 3 + 1] = acc[g * 4 + 1] / n; cells[g * 3 + 2] = acc[g * 4 + 2] / n; } }
+  if (!ok.some(v => v)) { ok.fill(1); for (let g = 0; g < gw * gh; g++) { cells[g * 3] = G[0][0]; cells[g * 3 + 1] = G[0][1]; cells[g * 3 + 2] = G[0][2]; } }
+  for (let pass = 0; pass < gw + gh; pass++) {
+    const nk = ok.slice(), nc = cells.slice(); let any = false;
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { const g = y * gw + x; if (ok[g]) continue; let s0 = 0, s1 = 0, s2 = 0, n = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= gw || Y >= gh) continue; const q = Y * gw + X; if (!ok[q]) continue; s0 += cells[q * 3]; s1 += cells[q * 3 + 1]; s2 += cells[q * 3 + 2]; n++; }
+      if (n) { nk[g] = 1; nc[g * 3] = s0 / n; nc[g * 3 + 1] = s1 / n; nc[g * 3 + 2] = s2 / n; any = true; } }
+    ok = nk; cells = nc; if (!any) break;
+  }
+  const sm = cells.slice();
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { const g = y * gw + x; for (let k = 0; k < 3; k++) { let s = 0, n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= gw || Y >= gh) continue; s += cells[(Y * gw + X) * 3 + k]; n++; } sm[g * 3 + k] = s / n; } }
+  // which surface looks are around each cell (so a dark keyboard far away doesn't hide dark pieces on a white tray)
+  const cg = new Uint8Array(gw * gh), allow = new Uint8Array(gw * gh);
+  for (let g = 0; g < gw * gh; g++) { let bi = 0, bd = 1e9; G.forEach((c, i) => { const v = dw(sm[g * 3], sm[g * 3 + 1], sm[g * 3 + 2], c); if (v < bd) { bd = v; bi = i; } }); cg[g] = bd < 12 ? 1 << bi : 0; }
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { let m = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= gw || Y >= gh) continue; m |= cg[Y * gw + X]; } allow[y * gw + x] = m; }
+  return { v: 3, allow, G, cells: sm, gw, gh, cs, ox: ax, oy: ay, aw, ah, L };
+}
+function localBg(model, x, y, out) {
+  const fx = Math.max(0, Math.min(model.gw - 1, (x - model.ox) / model.cs - 0.5)), fy = Math.max(0, Math.min(model.gh - 1, (y - model.oy) / model.cs - 0.5));
+  const x0 = fx | 0, y0 = fy | 0, x1 = Math.min(model.gw - 1, x0 + 1), y1 = Math.min(model.gh - 1, y0 + 1), tx = fx - x0, ty = fy - y0, c = model.cells;
+  for (let k = 0; k < 3; k++) { const a = c[(y0 * model.gw + x0) * 3 + k], b = c[(y0 * model.gw + x1) * 3 + k], e = c[(y1 * model.gw + x0) * 3 + k], f = c[(y1 * model.gw + x1) * 3 + k]; out[k] = (a * (1 - tx) + b * tx) * (1 - ty) + (e * (1 - tx) + f * tx) * ty; }
+  return out;
+}
+// colour distance of one pixel from the surface (local shading, or any of the surface looks), in Lab units
+function dist3(model, l, a, b, x, y, tmp) {
+  localBg(model, x, y, tmp); let m = dw(l, a, b, tmp);
+  const gx = Math.max(0, Math.min(model.gw - 1, ((x - model.ox) / model.cs) | 0)), gy = Math.max(0, Math.min(model.gh - 1, ((y - model.oy) / model.cs) | 0)), al = model.allow[gy * model.gw + gx];
+  for (let i = 0; i < model.G.length; i++) if (al & (1 << i)) m = Math.min(m, dw(l, a, b, model.G[i]));
+  return m;
+}
+function prep3(d, w, h, area, model) {
+  model = model && model.v === 3 ? model : bgModel3(d, w, area);
+  const { aw, ah, L, ox, oy } = model, n = aw * ah, D = new Float32Array(n), Gm = new Float32Array(n), tmp = new Float32Array(3);
+  for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) { const p = y * aw + x, o = p * 3; D[p] = dist3(model, L[o], L[o + 1], L[o + 2], x + ox, y + oy, tmp); }
+  // outlines: how sharply lightness changes (soft glare and shadows change slowly, piece edges change fast)
+  const B = new Float32Array(n);
+  for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) { let s = 0, c = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= aw || Y >= ah) continue; s += L[(Y * aw + X) * 3]; c++; } B[y * aw + x] = s / c; }
+  for (let y = 1; y < ah - 1; y++) for (let x = 1; x < aw - 1; x++) {
+    const p = y * aw + x, a = B[p - aw - 1], b = B[p - aw], c = B[p - aw + 1], e = B[p - 1], f = B[p + 1], g = B[p + aw - 1], i = B[p + aw], j = B[p + aw + 1];
+    const gx = (c + 2 * f + j) - (a + 2 * e + g), gy = (g + 2 * i + j) - (a + 2 * b + c); Gm[p] = Math.sqrt(gx * gx + gy * gy) / 8;
+  }
+  // how noisy the plain surface is, so thresholds follow the photo
+  const bd = [], bgv = [];
+  for (let p = 0; p < n; p += 3) if (D[p] < 9) { bd.push(D[p]); bgv.push(Gm[p]); }
+  const pct = (a, q) => { if (!a.length) return 0; a.sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.floor(q * a.length))]; };
+  const Tc = Math.max(6, 2.2 * pct(bd, 0.9)), Tg = Math.max(3, 3.5 * pct(bgv, 0.9));
+  // textured or pleated surfaces have edges of their own: raise the edge bar locally where the plain surface is busy
+  const cs = model.cs, gw = model.gw, gh = model.gh, cellG = new Float32Array(gw * gh), okc = new Uint8Array(gw * gh), buck = Array.from({ length: gw * gh }, () => []);
+  for (let y = 0; y < ah; y += 2) for (let x = 0; x < aw; x += 2) { const p = y * aw + x; if (D[p] < 9) buck[((y / cs) | 0) * gw + ((x / cs) | 0)].push(Gm[p]); }
+  for (let g = 0; g < gw * gh; g++) if (buck[g].length >= 0.3 * cs * cs / 4) { cellG[g] = pct(buck[g], 0.95); okc[g] = 1; }
+  for (let pass = 0; pass < gw + gh; pass++) { let any = false; const nk = okc.slice(), nv = cellG.slice();
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { const g = y * gw + x; if (okc[g]) continue; let s = 0, c = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= gw || Y >= gh || !okc[Y * gw + X]) continue; s += cellG[Y * gw + X]; c++; } if (c) { nk[g] = 1; nv[g] = s / c; any = true; } }
+    okc.set(nk); cellG.set(nv); if (!any) break; }
+  const TG = new Float32Array(n);
+  for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) { const fx = Math.max(0, Math.min(gw - 1, x / cs - 0.5)), fy = Math.max(0, Math.min(gh - 1, y / cs - 0.5)), x0 = fx | 0, y0 = fy | 0, x1 = Math.min(gw - 1, x0 + 1), y1 = Math.min(gh - 1, y0 + 1), tx = fx - x0, ty = fy - y0;
+    const v = (cellG[y0 * gw + x0] * (1 - tx) + cellG[y0 * gw + x1] * tx) * (1 - ty) + (cellG[y1 * gw + x0] * (1 - tx) + cellG[y1 * gw + x1] * tx) * ty;
+    TG[y * aw + x] = Tg; }
+  const DL = new Float32Array(n), CH = new Float32Array(n);
+  for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) { const p = y * aw + x, o = p * 3; localBg(model, x + ox, y + oy, tmp); DL[p] = L[o] - tmp[0]; CH[p] = Math.hypot(L[o + 1] - tmp[1], L[o + 2] - tmp[2]); }
+  // strongest edge within 2 px (for judging how crisp a blob's outline is), separable max
+  const t1 = new Float32Array(n), GX = new Float32Array(n);
+  for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) { let m = 0; for (let k = Math.max(0, x - 2); k <= Math.min(aw - 1, x + 2); k++) m = Math.max(m, Gm[y * aw + k]); t1[y * aw + x] = m; }
+  for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) { let m = 0; for (let k = Math.max(0, y - 2); k <= Math.min(ah - 1, y + 2); k++) m = Math.max(m, t1[k * aw + x]); GX[y * aw + x] = m; }
+  return { model, D, Gm, GX, DL, CH, TG, Tc, Tg, aw, ah, ox, oy, cache: new Map() };
+}
+function mask3(P, cm) {
+  const ck = cm.toFixed(3); if (P.cache.has(ck)) return P.cache.get(ck);
+  const minFrac = 0.0004;
+  const { aw, ah, D, Gm, GX, DL, CH, TG, Tc, Tg, model } = P, n = aw * ah, tc = Tc * cm, tg = Tg * cm;
+  // colour: anything that differs from the surface
+  let cmk = new Uint8Array(n), emk = new Uint8Array(n);
+  for (let p = 0; p < n; p++) { if (D[p] > tc) cmk[p] = 1; if (Gm[p] > TG[p] * cm) emk[p] = 1; }
+  cmk = morphR(cmk, aw, ah, 2, true); cmk = morphR(cmk, aw, ah, 2, false); fillHoles(cmk, aw, ah, 0.06 * n);
+  cmk = morphR(morphR(cmk, aw, ah, 2, false), aw, ah, 2, true);
+  // outlines: closed outlines become solid shapes (white parts on white paper); stray lines (folds, scratches) are dropped,
+  // except where they hug a piece found by colour
+  // long straight lines are folds, table edges or tray rims, not pieces: drop them from the outline cue
+  { const L = Math.max(40, Math.round(Math.max(aw, ah) * 0.09)), dm = morphR(emk, aw, ah, 1, true), ln = new Uint8Array(n);
+    const run = (x0, y0, dx, dy) => { let x = x0, y = y0, st = -1, len = 0; const flush = () => { if (len >= L) for (let k = 0, X = st % aw, Y = (st / aw) | 0; k < len; k++, X += dx, Y += dy) ln[Y * aw + X] = 1; };
+      while (x >= 0 && y >= 0 && x < aw && y < ah) { const p = y * aw + x; if (dm[p]) { if (len === 0) st = p; len++; } else { flush(); len = 0; } x += dx; y += dy; } flush(); };
+    for (let x = 0; x < aw; x++) run(x, 0, 0, 1);
+    for (let y = 0; y < ah; y++) run(0, y, 1, 0);
+    for (let x = 0; x < aw; x++) { run(x, 0, 1, 1); run(x, 0, -1, 1); }
+    for (let y = 1; y < ah; y++) { run(0, y, 1, 1); run(aw - 1, y, -1, 1); }
+    const lnd = morphR(ln, aw, ah, 1, true); for (let p = 0; p < n; p++) if (lnd[p]) emk[p] = 0; }
+  let eb = morphR(morphR(emk, aw, ah, 2, true), aw, ah, 2, false); fillHoles(eb, aw, ah, 0.06 * n);
+  eb = morphR(morphR(eb, aw, ah, 3, false), aw, ah, 3, true);
+  const near = morphR(cmk, aw, ah, 3, true);
+  let mask = new Uint8Array(n);
+  for (let p = 0; p < n; p++) mask[p] = cmk[p] || eb[p] || (emk[p] && near[p]) ? 1 : 0;
+  mask = morphR(morphR(mask, aw, ah, 1, true), aw, ah, 1, false); fillHoles(mask, aw, ah, 0.06 * n);
+  const lab = new Int32Array(n), st = new Int32Array(n), C = []; let id = 0;
+  const minArea = Math.max(30, minFrac * n);
+  for (let s = 0; s < n; s++) {
+    if (!mask[s] || lab[s]) continue; id++;
+    let sp = 0; st[sp++] = s; lab[s] = id; let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1, cnt = 0, strong = 0, dl = 0, ch = 0, edge = false;
+    while (sp) {
+      const p = st[--sp], px = p % aw, py = (p / aw) | 0; cnt++;
+      if (D[p] > 2 * tc || Gm[p] > 2 * TG[p] * cm) strong++;
+      dl += DL[p]; ch += CH[p];
+      if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+      if (px === 0 || py === 0 || px === aw - 1 || py === ah - 1) edge = true;
+      for (let dy = -1; dy <= 1; dy++) { const ny = py + dy; if (ny < 0 || ny >= ah) continue; for (let dx = -1; dx <= 1; dx++) { const nx = px + dx; if (nx < 0 || nx >= aw) continue; const q = ny * aw + nx; if (mask[q] && !lab[q]) { lab[q] = id; st[sp++] = q; } } }
+    }
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+    C.push({ id, x: x0, y: y0, w: bw, h: bh, cnt, fill: cnt / (bw * bh), strong: strong / cnt, dl: dl / cnt, ch: ch / cnt, edge, small: cnt < minArea });
+  }
+  // how sharp each blob's outline is: share of its rim that sits on a crisp lightness edge
+  const rim = new Float64Array(id + 1), rimS = new Float64Array(id + 1);
+  for (let y = 1; y < ah - 1; y++) for (let x = 1; x < aw - 1; x++) { const p = y * aw + x, l = lab[p]; if (!l) continue;
+    if (lab[p - 1] && lab[p + 1] && lab[p - aw] && lab[p + aw]) continue;
+    rim[l]++; if (GX[p] > TG[p] * cm) rimS[l]++; }
+  for (const c of C) {
+    c.sharp = rim[c.id] ? rimS[c.id] / rim[c.id] : 0;
+    c.glare = !c.small && c.dl > 2 && c.ch < 6 && c.strong < 0.2;
+    c.border = c.edge && (c.strong < 0.3 || c.fill < 0.3 || Math.max(c.w / c.h, c.h / c.w) > 3.5);
+    c.faint = !c.small && c.strong < 0.12 && c.cnt < 0.0025 * n;
+    c.thin = Math.max(c.w / c.h, c.h / c.w) > 5;
+    c.junk = c.small || c.glare || c.border || c.faint || c.thin || c.w * c.h > 0.3 * n;
+  }
+  const R = { lab, C, id, n };
+  P.cache.set(ck, R); return R;
+}
+function group3(P, Mk, J) {
+  const { aw, ah } = P, { lab, C, id, n } = Mk;
+  // join fragments that nearly touch: grow every kept blob by J pixels and see which ones meet
+  const keep = C.filter(c => !c.junk), byId = new Map(keep.map(c => [c.id, c]));
+  const grp = new Int32Array(id + 1); for (const c of keep) grp[c.id] = c.id;
+  const find = a => { while (grp[a] !== a) a = grp[a] = grp[grp[a]]; return a; };
+  if (J > 0 && keep.length > 1) {
+    const own = new Int32Array(n), q = [];
+    for (let p = 0; p < n; p++) if (lab[p] && byId.has(lab[p])) { own[p] = lab[p]; q.push(p); }
+    const dist = new Uint16Array(n);
+    for (let qi = 0; qi < q.length; qi++) {
+      const p = q[qi], px = p % aw, py = (p / aw) | 0, dd = dist[p];
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = px + dx, ny = py + dy; if (nx < 0 || ny < 0 || nx >= aw || ny >= ah) continue; const r = ny * aw + nx;
+        if (!own[r]) { if (dd + 1 <= J) { own[r] = own[p]; dist[r] = dd + 1; q.push(r); } }
+        else if (own[r] !== own[p] && dist[r] + dd + 1 <= J) { const a = find(own[r]), b = find(own[p]); if (a !== b) grp[a] = b; } }
+    }
+  }
+  // blobs whose boxes overlap a lot are one piece (a white torso between a head and legs)
+  for (let changed = true; changed;) { changed = false;
+    const ex = new Map(); for (const c of keep) { const r = find(c.id); let e = ex.get(r); if (!e) ex.set(r, e = { x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h }); e.x0 = Math.min(e.x0, c.x); e.y0 = Math.min(e.y0, c.y); e.x1 = Math.max(e.x1, c.x + c.w); e.y1 = Math.max(e.y1, c.y + c.h); }
+    const E = [...ex.entries()];
+    for (let i = 0; i < E.length && !changed; i++) for (let j = i + 1; j < E.length && !changed; j++) { const a = E[i][1], b = E[j][1];
+      const ix = Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)), iy = Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0)), sa = (a.x1 - a.x0) * (a.y1 - a.y0), sb = (b.x1 - b.x0) * (b.y1 - b.y0);
+      if (ix * iy > 0.5 * Math.min(sa, sb)) { grp[find(E[i][0])] = find(E[j][0]); changed = true; } } }
+  const G = new Map();
+  for (const c of keep) { const r = find(c.id); let g = G.get(r); if (!g) G.set(r, g = { x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h, cnt: 0, parts: 0, strong: 0 }); g.x0 = Math.min(g.x0, c.x); g.y0 = Math.min(g.y0, c.y); g.x1 = Math.max(g.x1, c.x + c.w); g.y1 = Math.max(g.y1, c.y + c.h); g.cnt += c.cnt; g.parts++; g.strong += c.strong * c.cnt; }
+  const boxes = [...G.values()].map(g => ({ x: g.x0 + P.ox, y: g.y0 + P.oy, w: g.x1 - g.x0, h: g.y1 - g.y0, cnt: g.cnt, parts: g.parts, strong: g.strong / g.cnt }));
+  return { boxes, comps: C, dropped: C.filter(c => !c.small && (c.glare || c.border || c.faint)).length };
+}
+function comps3(P, cm, J) { return group3(P, mask3(P, cm), J);
+}
+/* the "Fewer, bigger boxes <-> More, smaller boxes" slider (1..9): how faint a difference counts, and how far apart fragments may be and still be one piece */
+const LV3 = lv => { const t = (Math.max(1, Math.min(9, lv)) - 1) / 8; return { cm: +(1.5 - 0.65 * t).toFixed(3), J: Math.round(18 - 15 * t) }; };
+function quality3(boxes) {
+  if (!boxes.length) return 9;
+  const a = boxes.map(b => Math.sqrt(b.w * b.h)), m = a.reduce((x, y) => x + y, 0) / a.length;
+  const cv = Math.sqrt(a.reduce((x, y) => x + (y - m) * (y - m), 0) / a.length) / m;
+  const tiny = a.filter(v => v < 0.45 * m).length / a.length, weak = boxes.filter(b => b.strong < 0.25).length / boxes.length, frag = boxes.filter(b => b.parts > 3).length / boxes.length;
+  return cv + 1.2 * tiny + 0.6 * weak + 0.3 * frag;
+}
+function findBoxes3(P, lv) { const { cm, J } = LV3(lv); const r = comps3(P, cm, J); return { boxes: r.boxes, ignored: r.dropped, cm, J }; }
+/* "I have N pieces": try the faintness and joining settings together and keep the most believable result with exactly N boxes */
+function autoTune3(P, N, fromLv) {
+  const CMS = [0.8, 0.9, 1.0, 1.1, 1.2, 1.32, 1.45, 1.6, 1.8], JS = [2, 5, 9, 14, 20], tries = [];
+  const f = LV3(fromLv || 5);
+  for (const cm of CMS) { const Mk = mask3(P, cm); for (const J of JS) { const r = group3(P, Mk, J); tries.push({ cm, J, n: r.boxes.length, r, q: quality3(r.boxes) + 0.15 * Math.abs(Math.log(cm / f.cm)) + 0.004 * Math.abs(J - f.J) }); } }
+  const exact = tries.filter(t => t.n === N);
+  let pool = exact, ex = true;
+  if (!pool.length) { ex = false; const best = Math.min(...tries.map(t => Math.abs(t.n - N))); pool = tries.filter(t => Math.abs(t.n - N) === best); }
+  pool.sort((a, b) => a.q - b.q); const t = pool[0];
+  // stability: how many neighbouring settings agree on N
+  const stable = exact.length;
+  let lv = 5, bd = 1e9; for (let l = 1; l <= 9; l++) { const p = LV3(l), d = Math.abs(Math.log(p.cm / t.cm)) + 0.02 * Math.abs(p.J - t.J); if (d < bd) { bd = d; lv = l; } }
+  return { cm: t.cm, J: t.J, n: t.n, exact: ex, res: { boxes: t.r.boxes, ignored: t.r.dropped }, stable, lv };
+}
 /* CORE-END */
 
 const $ = id => document.getElementById(id);
@@ -917,7 +1140,7 @@ function adopt(src, w, h) {
   c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
   S.img = c; S.W = c.width; S.H = c.height; S.area = null; S.boxes = []; S.nid = 1; S.mode = "area"; S.z = 1; S.tx = 0; S.ty = 0;
   S.items = []; S.identSig = null; S.units = new Map(); S.unitSig = null;
-  $("npc").value = ""; updCtl(); $("ctl").open = window.innerWidth >= 900;
+  $("npc").value = ""; $("thr").value = 5; updCtl(); $("ctl").open = window.innerWidth >= 900;
   show("s-review"); fit(); busyRun(() => findPieces());
 }
 
@@ -1046,7 +1269,7 @@ const HINTS = {
   draw: ["Draw box", "Drag a rough box around a missed piece. It snaps tightly to the piece."],
   split: ["Split", "Drag a line across the gap between two pieces that share one box."]
 };
-function setHint() { const h = HINTS[S.mode] || HINTS.select; $("hint-t").textContent = h[0] + ":"; $("hint").textContent = h[1]; }
+function setHint() { const h = HINTS[S.mode] || HINTS.select; clearTimeout(flash.t); $("hint").classList.remove("warn"); $("hint-t").textContent = h[0] + ":"; $("hint").textContent = h[1]; }
 function flash(t) {
   const h = $("hint"); h.textContent = t; h.classList.add("warn");
   clearTimeout(flash.t); flash.t = setTimeout(() => { h.classList.remove("warn"); setHint(); }, 7000);
@@ -1059,10 +1282,10 @@ $("b-merge").onclick = () => {
   S.boxes = S.boxes.filter(b => !b.sel); S.boxes.push({ id: S.nid++, x: x0, y: y0, w: x1 - x0, h: y1 - y0, sel: false }); draw(); updCount();
 };
 const wantN = () => { const n = Math.round(+$("npc").value); return n >= 1 ? n : 0; };
-$("thr").oninput = () => { $("thrv").textContent = $("thr").value; updCtl(); };
-function updCtl() { $("ctl-s").textContent = "· sensitivity " + $("thr").value + (wantN() ? " · " + wantN() + " pieces" : ""); }
+$("thr").oninput = () => updCtl();
+function updCtl() { $("thrv").textContent = $("thr").value + " of 9"; $("ctl-s").textContent = "· detail " + $("thr").value + (wantN() ? " · " + wantN() + " pieces" : ""); }
 $("npc").addEventListener("input", updCtl);
-$("thrv").textContent = $("thr").value; updCtl();
+updCtl();
 /* box found at the small working size -> box on the full photo, with a little breathing room */
 function fullBox(b, k) {
   const px = b.w * 0.04 / k, py = b.h * 0.04 / k;
@@ -1079,16 +1302,18 @@ function workImage() {
 }
 function findPieces(N) {
   const im = workImage();
-  const model = bgModel(im.d, im.w, { x: Math.max(0, Math.floor(im.area.x)), y: Math.max(0, Math.floor(im.area.y)), w: Math.min(im.w - Math.max(0, Math.floor(im.area.x)), Math.floor(im.area.w)), h: Math.min(im.h - Math.max(0, Math.floor(im.area.y)), Math.floor(im.area.h)) });
-  S.work = { d: im.d, w: im.w, h: im.h, k: im.k, model };
-  let res, msg = "";
+  const ar = { x: Math.max(0, Math.floor(im.area.x)), y: Math.max(0, Math.floor(im.area.y)) };
+  ar.w = Math.min(im.w - ar.x, Math.floor(im.area.w)); ar.h = Math.min(im.h - ar.y, Math.floor(im.area.h));
+  const P = prep3(im.d, im.w, im.h, ar);
+  let res, msg = "", cm;
   if (N) {
-    const t = autoTune(im.d, im.w, im.h, im.area, model, N, +$("thr").value);
-    res = t.res; $("thr").value = Math.max(+$("thr").min, Math.min(+$("thr").max, t.thr)); $("thrv").textContent = $("thr").value; updCtl();
-    msg = t.exact ? "Found exactly " + N + ". The sensitivity was set to " + t.thr + (t.stable < 3 ? " (a narrow fit, so check the boxes)." : ".")
-      : "Couldn't find exactly " + N + ": the closest was " + t.n + (t.n > N ? ". Extra boxes are often edges or glare: delete them, or use Set tray area." : ". Missing ones: lower Sensitivity, or use Draw box.");
-  } else res = findBoxes(im.d, im.w, im.h, im.area, +$("thr").value, model);
-  S.split = res.split; S.ignored = res.ignored; S.tuneMsg = msg;
+    const t = autoTune3(P, N, +$("thr").value);
+    res = t.res; cm = t.cm; $("thr").value = t.lv; updCtl();
+    msg = t.exact ? "Found exactly " + N + (t.stable < 3 ? ", but only just, so check the boxes." : ".")
+      : "Couldn't find exactly " + N + ": the closest was " + t.n + (t.n > N ? ". Delete extra boxes or use Merge." : ". Draw a box around any that were missed.");
+  } else { res = findBoxes3(P, +$("thr").value); cm = res.cm; }
+  S.work = { d: im.d, w: im.w, h: im.h, k: im.k, model: P.model, thr: P.Tc * cm / 0.26 };
+  S.split = 0; S.ignored = res.ignored; S.tuneMsg = msg;
   S.boxes = res.boxes.map(b => fullBox(b, im.k));
   setMode("select"); updCount();
   if (msg) flash(msg);
@@ -1107,7 +1332,7 @@ function doSplit(d) {
   for (const b of S.boxes) if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h && (!best || b.w * b.h < best.w * best.h)) best = b;
   if (!best) { flash("Draw the line across a box, over the gap between the two pieces."); return; }
   const W = S.work; if (!W) return; const k = W.k;
-  const parts = splitBox(W.d, W.w, W.h, W.model, +$("thr").value, { x: best.x * k, y: best.y * k, w: best.w * k, h: best.h * k }, { x0: d.x0 * k, y0: d.y0 * k, x1: d.x1 * k, y1: d.y1 * k });
+  const parts = splitBox(W.d, W.w, W.h, W.model, W.thr, { x: best.x * k, y: best.y * k, w: best.w * k, h: best.h * k }, { x0: d.x0 * k, y0: d.y0 * k, x1: d.x1 * k, y1: d.y1 * k });
   if (!parts) { flash("That line didn't separate two pieces. Drag it right through the gap between them, from one edge of the box to the other. Or use Draw box."); return; }
   S.boxes = S.boxes.filter(b => b !== best);
   for (const p of parts) S.boxes.push(fullBox(p, k));
@@ -1133,7 +1358,7 @@ function updCount() {
   const notes = [], big = bigBoxes();
   if (S.split) notes.push("Pulled " + S.split + " touching group" + (S.split === 1 ? "" : "s") + " apart automatically.");
   if (big.length) notes.push("Box" + (big.length > 1 ? "es " : " ") + big.join(", ") + (big.length > 1 ? " may each hold" : " may hold") + " more than one piece. Use Split to cut " + (big.length > 1 ? "them" : "it") + " apart.");
-  if (S.ignored) notes.push(S.ignored + " faint patch" + (S.ignored === 1 ? "" : "es") + " ignored as glare or reflections. Missing a pale piece? Lower Sensitivity or use Draw box.");
+  if (S.ignored) notes.push(S.ignored + " faint patch" + (S.ignored === 1 ? "" : "es") + " ignored as glare or reflections. Missing a pale piece? Move Box detail toward More, or use Draw box.");
   $("notes").innerHTML = notes.map(t => "<div>" + esc(t) + "</div>").join("");
   paintHeader();
 }
@@ -1157,7 +1382,7 @@ function cropBlob(b, maxDim) {
       sc.width = Math.max(8, Math.round(c.width * sk)); sc.height = Math.max(8, Math.round(c.height * sk));
       const sx = sc.getContext("2d"); sx.drawImage(c, 0, 0, sc.width, sc.height);
       const px = sx.getImageData(0, 0, sc.width, sc.height).data;
-      lab = photoColor(px, sc.width, sc.height, ringBg(px, sc.width, sc.height), +$("thr").value).lab;
+      lab = photoColor(px, sc.width, sc.height, ringBg(px, sc.width, sc.height), 38).lab;
     }
   } catch (e) { log("colour read " + e.message); }
   return new Promise(res => c.toBlob(bb => res({ blob: bb, thumb: t.toDataURL("image/jpeg", 0.82), lab }), "image/jpeg", 0.9));
